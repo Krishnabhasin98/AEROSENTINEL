@@ -8,6 +8,8 @@
 
 Developed for hackathon demonstration, AeroSentinel provides a responsive light-themed aviation UI, dynamic OpenStreetMap integration, a deterministic energy and obstacle risk engine, and an autonomous Python FastAPI simulation backend, augmented with real-time web intelligence.
 
+**Pitch deck (final, Kritical Hacks 2026):** [presentation/CodeArceus_KrishnaBhasin.pdf](presentation/CodeArceus_KrishnaBhasin.pdf)
+
 ---
 
 ## 📸 Visuals & Application Gallery

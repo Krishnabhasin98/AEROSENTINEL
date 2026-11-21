@@ -2,7 +2,7 @@
 
 Reviewed as a Kritical Hacks 2026 judge. Every number on the slides was checked against the code. Three checks were re-run: the swarm benchmark (`frontend/src/swarm/engine.ts`, 10,000 drones, 180 s), pytest (26 passed), and the real-flight validation (`backend/app/ml/real_validation.py`).
 
-Slide numbers below refer to the current deck: 22 slides, where new slide 9 is the "Real-world check" and slides 21–22 are hidden Q&A.
+The final submitted deck is [CodeArceus_KrishnaBhasin.pdf](CodeArceus_KrishnaBhasin.pdf) (13 slides). Slide numbers below refer to the earlier 22-slide draft that this review was written against.
 
 ## Real-world validation (new slide 9)
 
