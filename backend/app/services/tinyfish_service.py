@@ -390,6 +390,12 @@ class TinyFishService:
             except TinyFishError:
                 sources = []
 
+        # 4th source: official airport METAR read by the TinyFish Agent (when a fresh one exists)
+        from app.services.tinyfish_agent_service import tinyfish_agent_service
+        airport = tinyfish_agent_service.weather_source()
+        if airport:
+            sources.append(airport)
+
         ok = [src["values"] for src in sources if src["ok"]]
 
         def _med(key: str) -> Optional[float]:
@@ -419,7 +425,8 @@ class TinyFishService:
             "mode": "LIVE_WEB" if live else "OFFLINE_BASELINE",
             "observed_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
             "fused": fused,
-            "fusion_rule": "Median of sources for wind / temperature / humidity; worst-case (minimum) visibility",
+            "fusion_rule": "Median of sources for wind / temperature / humidity; worst-case (minimum) visibility"
+                           + ("; includes the official IGI + Safdarjung airport METAR read by the TinyFish Agent" if airport else ""),
             "sources": sources,
             "sources_ok": len(ok),
             "fetch_ms": fetch_ms,

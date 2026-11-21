@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     TINYFISH_API_KEY: str = ""
     TINYFISH_SEARCH_URL: str = "https://api.search.tinyfish.ai/"
     TINYFISH_FETCH_URL: str = "https://api.fetch.tinyfish.ai/"
+    TINYFISH_AGENT_URL: str = "https://agent.tinyfish.ai/v1"
+    TINYFISH_BROWSER_URL: str = "https://api.browser.tinyfish.ai"
     TINYFISH_CACHE_TTL_SECONDS: int = 600
     TINYFISH_TIMEOUT_SECONDS: float = 15.0
     

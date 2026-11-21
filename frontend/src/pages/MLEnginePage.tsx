@@ -8,6 +8,7 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 
 import { api } from '../services/api';
 import { useAppStore } from '../stores/useAppStore';
 import { StatusBadge } from '../components/common/StatusBadge';
+import { TinyFishAgentPanel } from '../components/common/TinyFishAgentPanel';
 import {
   MLModelCard, MLLiveContext, MLPrediction, MLDriver, MLRouteBoardRow, MLFeatureSpec, MLRealValidation
 } from '../types';
@@ -252,7 +253,7 @@ export const MLEnginePage: React.FC = () => {
   const pred = live?.prediction;
 
   const pipeline = useMemo(() => ([
-    { icon: Globe2, title: 'TinyFish web agent', sub: 'Fetch reads 3 live Delhi weather sites in one call', value: wx ? `${wx.sources_ok}/3 sources live` : 'reading…', tone: 'bg-sky-500' },
+    { icon: Globe2, title: 'TinyFish Fetch + Agent', sub: 'Fetch reads 3 Delhi weather sites; the Agent adds the official airport METAR', value: wx ? `${wx.sources_ok}/${Math.max(wx.sources.length, 3)} sources live` : 'reading…', tone: 'bg-sky-500' },
     { icon: Sparkles, title: 'Feature builder', sub: 'Weather + route bearing + birds + hazards + traffic + battery', value: '12 features', tone: 'bg-violet-500' },
     { icon: BrainCircuit, title: 'BatteryNet + RiskNet', sub: 'Gradient-boosted trees, trained on 60,000 flights', value: card ? `R² ${card.battery_model.r2} · AUC ${card.risk_model.roc_auc}` : '…', tone: 'bg-teal-600' },
     { icon: ShieldCheck, title: 'Dispatch decision', sub: 'Stricter of DGCA rule engine and ML — ML can never relax a hard rule', value: pred ? `${pred.risk_level} · ${pred.battery_p90_pct}% budget` : '…', tone: 'bg-emerald-600' },
@@ -318,14 +319,14 @@ export const MLEnginePage: React.FC = () => {
                   <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">TinyFish offline — using the baseline Delhi profile.</p>
                 )}
                 {wx.sources.map((s) => (
-                  <div key={s.name} className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/60">
+                  <div key={s.name} className={`p-2.5 rounded-xl border ${s.via ? 'border-sky-300 bg-sky-50/70' : 'border-slate-200 bg-slate-50/60'}`}>
                     <div className="flex items-center justify-between text-[11px]">
                       <a href={s.url} target="_blank" rel="noreferrer" className="font-bold text-navy hover:underline flex items-center gap-1">
                         {s.name} <ExternalLink className="w-3 h-3 text-slate-400" />
                       </a>
                       <span className={`flex items-center gap-1 font-semibold ${s.ok ? 'text-emerald-700' : 'text-red-600'}`}>
                         {s.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
-                        {s.ok ? `${s.chars_read.toLocaleString()} chars read` : 'unreadable'}
+                        {s.via ? `${s.via} · ${s.steps ?? '?'} steps · ${s.age_min} min old` : s.ok ? `${s.chars_read.toLocaleString()} chars read` : 'unreadable'}
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-1.5 mt-1.5">
@@ -412,6 +413,9 @@ export const MLEnginePage: React.FC = () => {
           </p>
         </div>
       </div>
+
+      {/* TinyFish Agent (official airport METAR -> ML) + Browser (evidence + cross-check) */}
+      <TinyFishAgentPanel onAirportUpdate={loadLive} />
 
       {/* Model card */}
       {card && (

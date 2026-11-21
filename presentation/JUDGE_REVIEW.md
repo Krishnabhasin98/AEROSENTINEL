@@ -1,6 +1,6 @@
 # AEROSENTINEL deck: strict judge review
 
-Reviewed as a Kritical Hacks 2026 judge. Every number on the slides was checked against the code. Three checks were re-run: the swarm benchmark (`frontend/src/swarm/engine.ts`, 10,000 drones, 180 s), pytest (26 passed), and the real-flight validation (`backend/app/ml/real_validation.py`).
+Reviewed as a Kritical Hacks 2026 judge. Every number on the slides was checked against the code. Three checks were re-run: the swarm benchmark (`frontend/src/swarm/engine.ts`, 10,000 drones, 180 s), pytest (30 passed), and the real-flight validation (`backend/app/ml/real_validation.py`).
 
 The final submitted deck is [CodeArceus_KrishnaBhasin.pdf](CodeArceus_KrishnaBhasin.pdf) (13 slides). Slide numbers below refer to the earlier 22-slide draft that this review was written against.
 
@@ -81,7 +81,7 @@ Results:
 - Connaught Place → Gurugram goes around IGI Airport and Central Vista, avoids 3 towers that sit on the straight line, and flies 1.34 km over the metro instead of 1.55 km. The detour is +1.48 km (19.85 → 21.33 km).
 - Dwarka → Noida is still auto-rejected, now for the right reason: the battery reserve.
 - A route takes 0.1–1.1 s to plan and is cached.
-- pytest: 26 passed, including 9 A* tests.
+- pytest: 30 passed, including 9 A* tests and 4 TinyFish Agent + Browser tests.
 
 **Demo:** in Missions, plan Gurugram → Connaught Place. The A* card shows the straight line vs the safe corridor and the zones avoided.
 

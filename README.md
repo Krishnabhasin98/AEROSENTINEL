@@ -72,6 +72,15 @@ High-resolution screenshots captured across all 10 core operational sections are
 
 To ensure real-world operational compliance and safety, AeroSentinel leverages **Tinyfish integration** for dynamic, web-based airspace intelligence:
 
+**All four TinyFish products are used:**
+
+| TinyFish product | What AeroSentinel does with it | Where |
+|---|---|---|
+| **Search** | DGCA rules (gov.in domains only), 48 h weather news, 30-day no-fly news, operator Q&A | `/api/tinyfish/dgca-rules`, `/weather-advisories`, `/traffic-analysis`, `/query` |
+| **Fetch** | Reads 3 Delhi weather sites in one call; median fusion, worst-case visibility, feeds the ML | `/api/ml/live-context` |
+| **Agent** | A goal-driven web agent opens aviationweather.gov, types `VIDP,VIDD`, turns on decoded output and returns the official **IGI + Safdarjung METAR** as structured JSON (`output_schema`). We re-parse its raw METAR with our own parser (no blind trust), and the result becomes a **4th weather source for the ML** for 1 hour. Live view of the agent's browser is embedded in the UI; one automatic retry if it returns nothing. About 35 s and 7 steps (about $0.10) per run, at most one run per 5 min. | `POST/GET /api/tinyfish/agent/airport-weather`, ML page |
+| **Browser** | Our own Playwright script connects over CDP to a TinyFish cloud Chrome, opens the official METAR page, saves a screenshot + raw text as **pre-flight evidence**, deletes the session, and **cross-checks** the agent's reports (`IDENTICAL` / `NEWER_REPORT_CONSISTENT` / `MISMATCH`). About 17 s of browser time per capture. | `POST/GET /api/tinyfish/browser/metar-evidence`, ML page |
+
 - **DGCA Flight Rule Fetching:** Tinyfish autonomously scrapes and parses the latest Notices to Airmen (NOTAMs) and temporary flight restrictions (TFRs) directly from official aviation web portals, ensuring the routing engine always references the most current regulatory landscape.
 
 - **Automated Data Validation Pipeline:**

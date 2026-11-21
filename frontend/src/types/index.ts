@@ -308,6 +308,68 @@ export interface WeatherSourceReading {
   values: Record<string, number | string>;
   chars_read: number;
   latency_ms?: number | null;
+  via?: string;          // 'TinyFish Agent' for the airport METAR source
+  steps?: number | null;
+  age_min?: number;
+}
+
+export interface AirportObs {
+  icao: string;
+  name: string;
+  raw_metar: string;
+  obs_group?: string;
+  wind_dir_deg?: number | null;
+  wind_kt?: number | null;
+  gust_kt?: number | null;
+  visibility_m?: number | null;
+  temperature_c?: number | null;
+  weather?: string | null;
+  agent_fields_consistent: boolean;
+}
+
+export interface AgentRunState {
+  run: null | {
+    run_id: string;
+    status: 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
+    streaming_url: string | null;
+    steps: { action: string | null; duration: string | null; status?: string }[];
+    num_of_steps: number | null;
+    result: { airports: AirportObs[] } | null;
+    error: string | null;
+    goal: string;
+    url: string;
+    elapsed_s: number;
+    est_cost_usd: number;
+    attempt?: number;
+  };
+  airport: null | {
+    airports: AirportObs[];
+    values: Record<string, number | string>;
+    run_id: string;
+    age_min: number;
+    feeds_ml: boolean;
+  };
+  note?: string;
+}
+
+export interface BrowserEvidenceState {
+  evidence: null | {
+    url: string;
+    title: string;
+    session_seconds: number;
+    raw: Record<string, string>;
+    screenshot: string;
+    captured_at: string;
+    age_min: number;
+    est_cost_usd: number;
+  };
+  cross_check: {
+    icao: string;
+    verdict: 'IDENTICAL' | 'NEWER_REPORT_CONSISTENT' | 'MISMATCH' | 'NOT_ON_PAGE';
+    agent_obs?: string; browser_obs?: string;
+    agent_wind_kt?: number; browser_wind_kt?: number;
+    agent_vis_m?: number; browser_vis_m?: number;
+  }[];
 }
 
 export interface LiveWeather {

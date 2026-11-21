@@ -143,6 +143,12 @@ export const api = {
   getTinyFishDGCARules: () => request<{ count: number; source: string; rules: import('../types').DGCARule[] }>('/tinyfish/dgca-rules'),
   getTinyFishWeather: () => request<{ count: number; region: string; advisories: import('../types').WeatherAdvisory[] }>('/tinyfish/weather-advisories'),
   getTinyFishTraffic: () => request<import('../types').AirspaceTrafficAnalysis>('/tinyfish/traffic-analysis'),
+  startAirportAgent: (force = false) =>
+    request<import('../types').AgentRunState>(`/tinyfish/agent/airport-weather${force ? '?force=true' : ''}`, { method: 'POST' }),
+  getAirportAgent: () => request<import('../types').AgentRunState>('/tinyfish/agent/airport-weather'),
+  captureMetarEvidence: (force = false) =>
+    request<import('../types').BrowserEvidenceState>(`/tinyfish/browser/metar-evidence${force ? '?force=true' : ''}`, { method: 'POST' }),
+  getMetarEvidence: () => request<import('../types').BrowserEvidenceState>('/tinyfish/browser/metar-evidence'),
   queryTinyFishAgent: (prompt: string, deep = false) => request<import('../types').TinyFishQueryResponse>('/tinyfish/query', {
     method: 'POST',
     body: JSON.stringify({ prompt, deep })

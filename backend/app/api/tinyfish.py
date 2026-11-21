@@ -1,6 +1,7 @@
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 from app.services.tinyfish_service import tinyfish_service
+from app.services.tinyfish_agent_service import tinyfish_agent_service
 
 router = APIRouter(prefix="/tinyfish", tags=["TinyFish Intelligence"])
 
@@ -30,7 +31,7 @@ async def get_tinyfish_status():
         "api_key_masked": "CONFIGURED (server-side)" if tinyfish_service.live else "NOT_SET",
         "mode": _mode(),
         "coverage": "Delhi NCR (Indira Gandhi Intl Airspace Envelope)",
-        "capabilities": ["search", "fetch", "dgca_rules", "weather", "airspace_traffic", "agent_query"],
+        "capabilities": ["search", "fetch", "agent", "browser", "dgca_rules", "weather", "airspace_traffic", "agent_query"],
         "stats": tinyfish_service.stats,
     }
 
@@ -85,6 +86,37 @@ async def get_weather_advisories():
 async def get_traffic_analysis():
     """Airspace congestion and restriction alerts, including live no-fly news from the last 14 days."""
     return await tinyfish_service.get_airspace_traffic_analysis()
+
+
+@router.post("/agent/airport-weather")
+async def start_airport_weather_agent(force: bool = False):
+    """TinyFish Agent: a goal-driven web agent reads the official IGI + Safdarjung METARs.
+    Returns at once with the run; poll GET /tinyfish/agent/airport-weather for progress and the live view."""
+    out = await tinyfish_agent_service.start_airport_agent(force=force)
+    if out.get("error") and not out.get("run"):
+        raise HTTPException(status_code=502, detail=out["error"])
+    return out
+
+
+@router.get("/agent/airport-weather")
+async def get_airport_weather_agent():
+    """Latest agent run (status, steps, live-view URL, result) and the verified airport observation feeding the ML."""
+    return tinyfish_agent_service.public_run()
+
+
+@router.post("/browser/metar-evidence")
+async def capture_metar_evidence(force: bool = False):
+    """TinyFish Browser: our Playwright script drives a cloud browser over CDP, captures the official
+    METAR page as pre-flight evidence and cross-checks the agent's reports."""
+    out = await tinyfish_agent_service.capture_evidence(force=force)
+    if out.get("error"):
+        raise HTTPException(status_code=502, detail=out["error"])
+    return out
+
+
+@router.get("/browser/metar-evidence")
+async def get_metar_evidence():
+    return tinyfish_agent_service.public_evidence()
 
 
 @router.post("/query")
