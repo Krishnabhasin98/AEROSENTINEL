@@ -8,6 +8,9 @@
 
 Developed for hackathon demonstration, AeroSentinel provides a responsive light-themed aviation UI, dynamic OpenStreetMap integration, a deterministic energy and obstacle risk engine, and an autonomous Python FastAPI simulation backend, augmented with real-time web intelligence.
 
+**🌐 Live frontend (Vercel):** [aerosentinel-green.vercel.app](https://aerosentinel-green.vercel.app/)
+> The Vercel deployment hosts the frontend only. Live features (ML predictions, TinyFish Search / Fetch / Agent / Browser, telemetry) need the FastAPI backend running locally; see the walkthrough video for the full system in action.
+
 **Pitch deck (final, Kritical Hacks 2026):** [presentation/CodeArceus_KrishnaBhasin.pdf](presentation/CodeArceus_KrishnaBhasin.pdf)
 
 ---
