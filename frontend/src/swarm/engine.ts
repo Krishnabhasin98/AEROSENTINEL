@@ -160,8 +160,134 @@ function distPointSeg(px: number, py: number, ax: number, ay: number, bx: number
   return { d: Math.hypot(px - cx, py - cy), cx, cy };
 }
 
-/** Plan a path from A to B that bends around every hazard (with a safety margin). */
+/**
+ * Plan a corridor from A to B that keeps `margin` metres clear of every hazard.
+ * A* on a 200 m grid, then string-pulled to a few straight legs. Hazards that contain A or B are ignored
+ * (the hub has to be able to take off). The grid search matters when zones sit close together, like
+ * Central Vista and Safdarjung: there is no safe gap between them, and bending around one zone at a time
+ * pushes the corridor into the other. Falls back to the simple bend-around planner if A* finds nothing.
+ */
 function planPath(ax: number, ay: number, bx: number, by: number, hazards: Hazard[], margin: number): number[] {
+  const hz = hazards.filter(
+    (h) => Math.hypot(ax - h.x, ay - h.y) >= h.r + margin && Math.hypot(bx - h.x, by - h.y) >= h.r + margin,
+  );
+  const clear = (x1: number, y1: number, x2: number, y2: number) =>
+    hz.every((h) => distPointSeg(h.x, h.y, x1, y1, x2, y2).d >= h.r + margin);
+  if (clear(ax, ay, bx, by)) return [ax, ay, bx, by];
+
+  const C = 200;
+  let x0 = Math.min(ax, bx), x1 = Math.max(ax, bx), y0 = Math.min(ay, by), y1 = Math.max(ay, by);
+  for (const h of hz) {
+    const e = h.r + margin;
+    x0 = Math.min(x0, h.x - e); x1 = Math.max(x1, h.x + e);
+    y0 = Math.min(y0, h.y - e); y1 = Math.max(y1, h.y + e);
+  }
+  x0 -= 3000; y0 -= 3000; x1 += 3000; y1 += 3000;
+  const W = Math.ceil((x1 - x0) / C) + 1, H = Math.ceil((y1 - y0) / C) + 1;
+  const blocked = new Uint8Array(W * H);
+  for (const h of hz) {
+    const e = h.r + margin + C * 0.75;
+    const i0 = Math.max(0, Math.floor((h.x - e - x0) / C)), i1 = Math.min(W - 1, Math.ceil((h.x + e - x0) / C));
+    const j0 = Math.max(0, Math.floor((h.y - e - y0) / C)), j1 = Math.min(H - 1, Math.ceil((h.y + e - y0) / C));
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        if (Math.hypot(x0 + i * C - h.x, y0 + j * C - h.y) < e) blocked[j * W + i] = 1;
+      }
+    }
+  }
+  const cell = (x: number, y: number) => Math.round((y - y0) / C) * W + Math.round((x - x0) / C);
+  const start = cell(ax, ay), goal = cell(bx, by);
+  blocked[start] = 0;
+  blocked[goal] = 0;
+  const gx = goal % W, gy = Math.floor(goal / W);
+  const g = new Float64Array(W * H).fill(Infinity);
+  const prev = new Int32Array(W * H).fill(-1);
+  const done = new Uint8Array(W * H);
+  // binary heap of [f, idx]
+  const heap: number[] = [];
+  const push = (f: number, k: number) => {
+    heap.push(f, k);
+    let c = heap.length / 2 - 1;
+    while (c > 0) {
+      const p = (c - 1) >> 1;
+      if (heap[p * 2] <= heap[c * 2]) break;
+      [heap[p * 2], heap[c * 2]] = [heap[c * 2], heap[p * 2]];
+      [heap[p * 2 + 1], heap[c * 2 + 1]] = [heap[c * 2 + 1], heap[p * 2 + 1]];
+      c = p;
+    }
+  };
+  const pop = () => {
+    const k = heap[1];
+    const lastK = heap.pop()!;
+    const lastF = heap.pop()!;
+    if (heap.length) {
+      heap[0] = lastF;
+      heap[1] = lastK;
+      let c = 0;
+      const n = heap.length / 2;
+      for (;;) {
+        const l = c * 2 + 1, r = l + 1;
+        let m = c;
+        if (l < n && heap[l * 2] < heap[m * 2]) m = l;
+        if (r < n && heap[r * 2] < heap[m * 2]) m = r;
+        if (m === c) break;
+        [heap[m * 2], heap[c * 2]] = [heap[c * 2], heap[m * 2]];
+        [heap[m * 2 + 1], heap[c * 2 + 1]] = [heap[c * 2 + 1], heap[m * 2 + 1]];
+        c = m;
+      }
+    }
+    return k;
+  };
+  const hcost = (k: number) => {
+    const dx = Math.abs((k % W) - gx), dy = Math.abs(Math.floor(k / W) - gy);
+    return Math.max(dx, dy) + (Math.SQRT2 - 1) * Math.min(dx, dy);
+  };
+  g[start] = 0;
+  push(hcost(start), start);
+  while (heap.length) {
+    const k = pop();
+    if (done[k]) continue;
+    done[k] = 1;
+    if (k === goal) break;
+    const ci = k % W, cj = Math.floor(k / W);
+    for (let dj = -1; dj <= 1; dj++) {
+      for (let di = -1; di <= 1; di++) {
+        if (!di && !dj) continue;
+        const ni = ci + di, nj = cj + dj;
+        if (ni < 0 || nj < 0 || ni >= W || nj >= H) continue;
+        const nk = nj * W + ni;
+        if (blocked[nk] || done[nk]) continue;
+        if (di && dj && (blocked[cj * W + ni] || blocked[nj * W + ci])) continue; // no corner cutting
+        const ng = g[k] + (di && dj ? Math.SQRT2 : 1);
+        if (ng < g[nk]) {
+          g[nk] = ng;
+          prev[nk] = k;
+          push(ng + hcost(nk), nk);
+        }
+      }
+    }
+  }
+  if (prev[goal] < 0) return bendPath(ax, ay, bx, by, hazards, margin);
+
+  const raw: number[] = [];
+  for (let k = goal; k >= 0; k = prev[k]) raw.unshift(x0 + (k % W) * C, y0 + Math.floor(k / W) * C);
+  raw[0] = ax; raw[1] = ay;
+  raw[raw.length - 2] = bx; raw[raw.length - 1] = by;
+  // String-pull: from each kept point, jump to the farthest later point still in clear line of sight
+  const out = [ax, ay];
+  let i = 0;
+  const n = raw.length / 2;
+  while (i < n - 1) {
+    let j = n - 1;
+    while (j > i + 1 && !clear(raw[i * 2], raw[i * 2 + 1], raw[j * 2], raw[j * 2 + 1])) j--;
+    out.push(raw[j * 2], raw[j * 2 + 1]);
+    i = j;
+  }
+  return out;
+}
+
+/** Simple planner: bend the straight line around one hazard at a time (fallback). */
+function bendPath(ax: number, ay: number, bx: number, by: number, hazards: Hazard[], margin: number): number[] {
   const pts = [ax, ay, bx, by];
   for (let iter = 0; iter < 12; iter++) {
     let changed = false;

@@ -540,7 +540,7 @@ export const SwarmLabPage: React.FC = () => {
             icon={ShieldCheck}
             label="Red-zone breaches"
             value={fmt(s?.redIncursions ?? 0)}
-            sub="IGI Airport & Central Vista"
+            sub="IGI, Central Vista, Safdarjung, Hindon"
             tone={(s?.redIncursions ?? 0) === 0 ? 'ok' : 'bad'}
           />
           <StatTile icon={Bird} label="Rerouting now" value={fmt(s?.rerouting ?? 0)} sub={(s?.holding ?? 0) > 0 ? `${fmt(s?.holding ?? 0)} holding short (red zone blocks detour)` : "around shared bird flocks"} tone="warn" />
