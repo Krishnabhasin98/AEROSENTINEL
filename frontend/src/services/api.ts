@@ -1,10 +1,10 @@
 import {
   Depot, DockingStation, Drone, SwarmTeam, Mission,
-  AirspaceObservation, SystemEvent, DashboardSummary,
+  AirspaceObservation, AirspaceLayers, SystemEvent, DashboardSummary,
   RoutePlanResponse, AnalyticsSummary
 } from '../types';
 
-const API_BASE = 'http://127.0.0.1:8000/api';
+const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? 'http://127.0.0.1:8000/api';
 
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const url = `${API_BASE}${endpoint}`;
@@ -64,15 +64,31 @@ export const api = {
   updateDrone: (id: number, data: Partial<Drone>) => request<Drone>(`/drones/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
 
   // Missions & Routing
-  planRoute: (originDepotId: number, destinationDepotId: number, droneId: number) =>
+  planRoute: (originDepotId: number, destinationDepotId: number, droneId: number, payloadKg = 2) =>
     request<RoutePlanResponse>('/missions/plan', {
       method: 'POST',
       body: JSON.stringify({
         origin_depot_id: originDepotId,
         destination_depot_id: destinationDepotId,
-        drone_id: droneId
+        drone_id: droneId,
+        payload_kg: payloadKg
       })
     }),
+
+  // AI/ML Risk Engine
+  getMLStatus: () => request<{ model_card: import('../types').MLModelCard; weather_cached: boolean }>('/ml/status'),
+  predictML: (features: Record<string, number>) => request<import('../types').MLPrediction>('/ml/predict', {
+    method: 'POST',
+    body: JSON.stringify({ features })
+  }),
+  getMLLiveContext: (originId?: number | null, destinationId?: number | null, payloadKg = 2) => {
+    const q = new URLSearchParams({ payload_kg: String(payloadKg) });
+    if (originId) q.set('origin_depot_id', String(originId));
+    if (destinationId) q.set('destination_depot_id', String(destinationId));
+    return request<import('../types').MLLiveContext>(`/ml/live-context?${q.toString()}`);
+  },
+  getMLRouteBoard: (payloadKg = 2) =>
+    request<{ weather_live: boolean; condition?: string; routes: import('../types').MLRouteBoardRow[] }>(`/ml/route-board?payload_kg=${payloadKg}`),
   getMissions: (statusFilter?: string) => request<Mission[]>(statusFilter ? `/missions?status_filter=${statusFilter}` : '/missions'),
   createMission: (data: { name: string; drone_id: number; origin_depot_id: number; destination_depot_id: number }) =>
     request<Mission>('/missions', { method: 'POST', body: JSON.stringify(data) }),
@@ -103,6 +119,7 @@ export const api = {
   toggleVerifyObservation: (id: number) =>
     request<AirspaceObservation>(`/airspace/observations/${id}/verify`, { method: 'PUT' }),
   getCandidateCorridors: () => request<any[]>('/airspace/corridors'),
+  getAirspaceLayers: () => request<AirspaceLayers>('/airspace/layers'),
 
   // Simulation Control
   getSimulationStatus: () => request<{ is_running: boolean; is_paused: boolean; tick_rate_seconds: number }>('/simulation/status'),
@@ -126,9 +143,9 @@ export const api = {
   getTinyFishDGCARules: () => request<{ count: number; source: string; rules: import('../types').DGCARule[] }>('/tinyfish/dgca-rules'),
   getTinyFishWeather: () => request<{ count: number; region: string; advisories: import('../types').WeatherAdvisory[] }>('/tinyfish/weather-advisories'),
   getTinyFishTraffic: () => request<import('../types').AirspaceTrafficAnalysis>('/tinyfish/traffic-analysis'),
-  queryTinyFishAgent: (prompt: string) => request<import('../types').TinyFishQueryResponse>('/tinyfish/query', {
+  queryTinyFishAgent: (prompt: string, deep = false) => request<import('../types').TinyFishQueryResponse>('/tinyfish/query', {
     method: 'POST',
-    body: JSON.stringify({ prompt })
+    body: JSON.stringify({ prompt, deep })
   }),
   updateTinyFishApiKey: (apiKey: string) => request<{ status: string; message: string; has_live_key: boolean; mode: string }>('/tinyfish/api-key', {
     method: 'POST',

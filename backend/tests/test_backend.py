@@ -195,3 +195,50 @@ def test_simulation_controls():
     res = client.post("/api/simulation/speed", json={"action": "speed", "speed_multiplier": 2.0})
     assert res.status_code == 200
     assert res.json()["speed_multiplier"] == 2.0
+
+
+def test_route_plan_includes_ml_layer():
+    db = TestingSessionLocal()
+    try:
+        depots = db.query(Depot).all()
+        drone = db.query(Drone).first()
+        plan = evaluate_route_plan(db, depots[0].id, depots[1].id, drone.id)
+        assert plan["ml"] is not None and "risk_score" in plan["ml"]
+        # ML may only tighten dispatch: required battery is never below the formula
+        assert plan["battery_required_pct"] >= plan["formula_battery_pct"]
+        assert plan["risk_score"] >= plan["ml"]["risk_score"] or not plan["feasible"]
+        storm = {"live": True, "fused": {"wind_speed_kmh": 35, "wind_dir_deg": 0, "gust_kmh": 55,
+                                         "temperature_c": 44, "visibility_km": 0.6}}
+        plan_storm = evaluate_route_plan(db, depots[0].id, depots[1].id, drone.id, weather=storm, payload_kg=4.5)
+        assert plan_storm["ml"]["risk_score"] > plan["ml"]["risk_score"]
+        assert plan_storm["battery_required_pct"] >= plan["battery_required_pct"]
+    finally:
+        db.close()
+
+
+def test_astar_routes_every_hub_pair_around_red_zones():
+    db = TestingSessionLocal()
+    try:
+        depots = db.query(Depot).all()
+        drone = db.query(Drone).filter(Drone.battery_pct > 80.0).first()
+        avoided = set()
+        for o in depots:
+            for d in depots:
+                if o.id == d.id:
+                    continue
+                plan = evaluate_route_plan(db, o.id, d.id, drone.id, use_ml=False)
+                assert plan["routing"]["found"]
+                # A* may still reject for battery, but never because the corridor crosses a red zone
+                assert "Hard Airspace Constraint" not in (plan["rejection_reason"] or "")
+                avoided.update(plan["routing"]["zones_avoided"])
+        assert {"IGI Airport Airspace Core Buffer", "Central Vista VIP Flight Restriction Zone"} <= avoided
+    finally:
+        db.close()
+
+
+def test_ml_api_endpoints():
+    r = client.get("/api/ml/status")
+    assert r.status_code == 200 and r.json()["model_card"]["battery_model"]["r2"] > 0.9
+    r = client.post("/api/ml/predict", json={"features": {"distance_km": 20, "gust_kmh": 50}})
+    assert r.status_code == 200 and r.json()["risk_score"] > 0
+    assert client.post("/api/ml/predict", json={"features": {"bogus": 1}}).status_code == 400

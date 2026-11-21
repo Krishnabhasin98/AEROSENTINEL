@@ -26,6 +26,7 @@ High-resolution screenshots captured across all 10 core operational sections are
 | **08. Battery & Charging Grid** | [`08_battery_charging_grid.png`](./visuals/08_battery_charging_grid.png) | SoC meters, DC Fast Charging stations, battery diagnostics |
 | **09. Operations Analytics** | [`09_operations_analytics.png`](./visuals/09_operations_analytics.png) | Flight hours trends, depot utilization, energy analytics |
 | **10. Simulation Controls** | [`10_simulation_system_settings.png`](./visuals/10_simulation_system_settings.png) | Tick rate tuning, safety margin adjustment, clean re-seeding |
+| **🎬 Full Demonstration Video** | [`AeroSentinel_Demonstration_With_Explanation.mp4`](./visuals/AeroSentinel_Demonstration_With_Explanation.mp4) | Complete 1m 35s narrated video walkthrough with ambient tech audio |
 
 ---
 
@@ -136,6 +137,18 @@ To ensure real-world operational compliance and safety, AeroSentinel leverages *
 ### Missions & Predictive Route Planning
 
 - 4-step mission planner: Origin Hub → Destination Hub → Aircraft → Automated Feasibility Evaluation.
+
+- **A\* corridor routing** (`backend/app/services/astar.py`):
+  - The airspace is a grid of 100 m cells, 8-connected. The heuristic is straight-line distance, so A* returns the cheapest path on the grid. The path is then smoothed with line-of-sight shortcuts and resampled to one waypoint per km.
+  - **Hard no-fly (blocked cells):**
+    - DGCA red zones, with a 300 m safety margin: IGI Airport, Central Vista, **Safdarjung Airport** (2 km buffer) and **Hindon Air Force Station** (4 km buffer). The Safdarjung and Hindon radii are simulated buffers, not official DGCA polygons.
+    - **Every building 30 m or taller** (646 from OpenStreetMap), with 50 m of clearance around its footprint. Within 400 m of the origin and destination hubs the drone climbs and descends vertically, so towers there are not blocked.
+  - **DMRC metro (restricted corridor):** the whole Delhi Metro network (all DMRC lines, 218 stations, elevated and underground) is a 100 m corridor on each side of the track. Flying over it costs 9× normal, so A* crosses lines at right angles and never follows a track. It is not a hard wall, because every hub sits next to a metro line.
+  - **Soft hazards:** bird hotspots and weather cells cost more by severity, with a fading 1 km advisory band.
+  - Before A*, the planner used a fixed detour, and 6 of the 12 hub-to-hub routes were rejected for crossing a red zone. Now every pair gets a safe corridor, and rejections come only from the battery reserve.
+  - A route takes 0.1–1.1 s to plan and is cached. The Missions page shows the straight-line vs A* distance, the zones avoided, towers in the way, metro km flown, and the number of cells explored.
+  - The map has two layer toggles, "DMRC Metro" and "Towers >30 m". The layer data is in `backend/app/data/airspace_layers.json` and is served by `GET /api/airspace/layers`.
+  - Map data © OpenStreetMap contributors, licensed under the ODbL. OSM height tags are incomplete, so some tall buildings are missing. Only DMRC lines are included; Noida's Aqua Line, Rapid Metro Gurugram and the RRTS are not.
 
 - Deterministic baseline energy consumption model: `E = (Distance * Consumption Rate / Capacity) * 100 * 1.20 Margin`.
 

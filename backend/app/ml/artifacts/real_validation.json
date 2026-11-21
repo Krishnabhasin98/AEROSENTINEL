@@ -1,0 +1,67 @@
+{
+  "dataset": "CMU package-delivery quadcopter (DJI Matrice 100), Rodrigues et al. 2021, doi:10.1184/R1/12683453, CC BY 4.0",
+  "flights": 194,
+  "protocol": "5-fold cross-validation x 5 repeats; every flight predicted by a model that never saw it",
+  "target": "battery energy used per flight, % of a 4.5 Ah x 22.2 V pack (V x I integrated)",
+  "energy_pct_range": [
+    13.0,
+    38.0
+  ],
+  "energy_pct_mean": 21.3,
+  "distance_km_range": [
+    0.43,
+    0.84
+  ],
+  "ml": {
+    "r2": 0.898,
+    "mae_pct": 0.92
+  },
+  "linear": {
+    "r2": 0.876,
+    "mae_pct": 1.39
+  },
+  "distance_rule": {
+    "r2": -0.139,
+    "mae_pct": 4.09,
+    "note": "distance x fitted rate, no safety factor"
+  },
+  "underbudget_pct": {
+    "ml_p90": 3.0,
+    "formula_x1_2": 11.9,
+    "distance_rule": 35.9
+  },
+  "p90_mean_margin_pct": 0.95,
+  "formula_mean_margin_pct": 3.99,
+  "feature_importance": [
+    {
+      "feature": "cruise_speed_ms",
+      "label": "Cruise speed",
+      "importance": 0.4388
+    },
+    {
+      "feature": "altitude_m",
+      "label": "Cruise altitude",
+      "importance": 0.3778
+    },
+    {
+      "feature": "payload_kg",
+      "label": "Payload",
+      "importance": 0.1294
+    },
+    {
+      "feature": "distance_km",
+      "label": "Route distance",
+      "importance": 0.0371
+    },
+    {
+      "feature": "headwind_ms",
+      "label": "Headwind",
+      "importance": 0.014
+    },
+    {
+      "feature": "gust_ms",
+      "label": "Wind gustiness",
+      "importance": 0.0029
+    }
+  ]
+}

@@ -1,12 +1,13 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
   Layers, Eye, Navigation, ShieldAlert, Zap, Radio,
-  Building2, Plane, AlertTriangle, Bird
+  Building2, Plane, AlertTriangle, Bird, TrainFront, Landmark
 } from 'lucide-react';
 import { useAppStore } from '../../stores/useAppStore';
-import { Drone, Depot, AirspaceObservation, Mission } from '../../types';
+import { api } from '../../services/api';
+import { Drone, Depot, AirspaceObservation, Mission, AirspaceLayers } from '../../types';
 
 // Fix Leaflet's default marker icons in Vite/bundlers
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -40,6 +41,10 @@ export const DelhiOperationsMap: React.FC<DelhiMapProps> = ({
   const obstacleLayerRef = useRef<L.LayerGroup>(L.layerGroup());
   const birdLayerRef = useRef<L.LayerGroup>(L.layerGroup());
   const restrictedLayerRef = useRef<L.LayerGroup>(L.layerGroup());
+  const metroLayerRef = useRef<L.LayerGroup>(L.layerGroup());
+  const towerLayerRef = useRef<L.LayerGroup>(L.layerGroup());
+  const canvasRef = useRef<L.Canvas>(L.canvas({ padding: 0.3 }));
+  const [airLayers, setAirLayers] = useState<AirspaceLayers | null>(null);
 
   const {
     drones,
@@ -82,6 +87,8 @@ export const DelhiOperationsMap: React.FC<DelhiMapProps> = ({
     obstacleLayerRef.current.addTo(map);
     birdLayerRef.current.addTo(map);
     restrictedLayerRef.current.addTo(map);
+    metroLayerRef.current.addTo(map);
+    towerLayerRef.current.addTo(map);
 
     mapInstanceRef.current = map;
 
@@ -366,6 +373,58 @@ export const DelhiOperationsMap: React.FC<DelhiMapProps> = ({
       });
   }, [observations, layers.restricted, onSelectObservation, setSelectedObservation]);
 
+  // OpenStreetMap restriction layers (DMRC metro, 30 m+ towers): loaded once
+  useEffect(() => {
+    let alive = true;
+    api.getAirspaceLayers().then((d) => { if (alive) setAirLayers(d); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
+  // DMRC metro: restricted corridor, A* never flies along it and crosses as little as possible
+  useEffect(() => {
+    const layer = metroLayerRef.current;
+    layer.clearLayers();
+    if (!layers.metro || !airLayers) return;
+    const halfW = airLayers.policy.metro_half_width_m;
+    airLayers.metro.segments.forEach((seg) => {
+      const tip = `<div class="p-1 font-sans">
+          <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-600 text-white uppercase">DMRC Metro · Restricted</span>
+          <p class="text-xs font-bold text-slate-900 mt-1">${seg.line}${seg.underground ? ' (underground)' : ''}</p>
+          <p class="text-[10px] text-slate-600">No flying along the line (${halfW} m each side). A* crosses only where it must.</p>
+        </div>`;
+      layer.addLayer(L.polyline(seg.coords, { renderer: canvasRef.current, color: seg.colour, weight: 9, opacity: 0.18, interactive: false }));
+      layer.addLayer(L.polyline(seg.coords, {
+        renderer: canvasRef.current, color: seg.colour, weight: 3, opacity: 0.95,
+        dashArray: seg.underground ? '4, 5' : undefined,
+      }).bindTooltip(tip, { sticky: true }));
+    });
+    airLayers.metro.stations.forEach((st) => {
+      layer.addLayer(L.circleMarker([st.lat, st.lng], {
+        renderer: canvasRef.current, radius: 2.5, color: '#1e293b', weight: 1, fillColor: '#ffffff', fillOpacity: 1,
+      }).bindTooltip(`<span class="text-[11px] font-semibold">${st.name} metro station</span>`));
+    });
+  }, [airLayers, layers.metro]);
+
+  // Buildings taller than 30 m: blocked cells for A* (50 m clearance)
+  useEffect(() => {
+    const layer = towerLayerRef.current;
+    layer.clearLayers();
+    if (!layers.towers || !airLayers) return;
+    const margin = airLayers.policy.tower_margin_m;
+    airLayers.towers.forEach((t) => {
+      layer.addLayer(L.circle([t.lat, t.lng], {
+        renderer: canvasRef.current, radius: t.radius_m + margin,
+        color: '#B45309', weight: 1, fillColor: '#F59E0B', fillOpacity: 0.35,
+      }).bindTooltip(
+        `<div class="p-1 font-sans">
+          <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-600 text-white uppercase">Tower ≥ 30 m · No-fly</span>
+          <p class="text-xs font-bold text-slate-900 mt-1">${t.name}</p>
+          <p class="text-[10px] text-slate-600">${Math.round(t.height_m)} m tall (${t.height_source}) · ${margin} m clearance</p>
+        </div>`
+      ));
+    });
+  }, [airLayers, layers.towers]);
+
   return (
     <div className="relative w-full rounded-xl overflow-hidden border border-aeroborder shadow-card bg-slate-100">
       {/* Leaflet Map Div */}
@@ -449,6 +508,29 @@ export const DelhiOperationsMap: React.FC<DelhiMapProps> = ({
           <ShieldAlert className="w-3 h-3" />
           <span>DGCA Restricted</span>
         </button>
+        <button
+          onClick={() => toggleLayer('metro')}
+          className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
+            layers.metro
+              ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+              : 'text-slate-400 hover:text-slate-700 bg-slate-50'
+          }`}
+        >
+          <TrainFront className="w-3 h-3" />
+          <span>DMRC Metro{airLayers ? ` (${airLayers.metro.stations.length} stns)` : ''}</span>
+        </button>
+
+        <button
+          onClick={() => toggleLayer('towers')}
+          className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
+            layers.towers
+              ? 'bg-amber-50 text-amber-700 border border-amber-200'
+              : 'text-slate-400 hover:text-slate-700 bg-slate-50'
+          }`}
+        >
+          <Landmark className="w-3 h-3" />
+          <span>Towers &gt;30 m{airLayers ? ` (${airLayers.towers.length})` : ''}</span>
+        </button>
       </div>
 
       {/* Map Legend Overlay */}
@@ -481,9 +563,17 @@ export const DelhiOperationsMap: React.FC<DelhiMapProps> = ({
             <span className="w-2.5 h-2.5 rounded-full bg-red-500/40 border border-red-600"></span>
             <span>DGCA No-Fly Exclusion</span>
           </div>
+          <div className="flex items-center gap-2">
+            <span className="w-3 h-1 rounded bg-indigo-600"></span>
+            <span>DMRC Metro (restricted)</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-amber-400/60 border border-amber-700"></span>
+            <span>Tower ≥30 m (no-fly)</span>
+          </div>
         </div>
         <p className="mt-1.5 pt-1 border-t border-slate-200 text-[9px] text-slate-400">
-          Telemetry: Simulated live kinematic loop | Legal zones illustrative
+          Telemetry: simulated | Metro + towers: © OpenStreetMap (ODbL) | Zone buffers illustrative
         </p>
       </div>
     </div>

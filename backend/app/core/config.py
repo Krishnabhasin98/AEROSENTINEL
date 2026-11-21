@@ -12,13 +12,18 @@ class Settings(BaseSettings):
     CORS_ORIGINS: list = [
         "http://localhost:5173",
         "http://127.0.0.1:5173",
+        "http://localhost:5174",
+        "http://127.0.0.1:5174",
         "http://localhost:3000",
         "http://localhost:8000"
     ]
     
-    # TinyFish.ai Configuration
-    TINYFISH_API_KEY: str = os.getenv("TINYFISH_API_KEY", "")
-    TINYFISH_API_BASE: str = "https://api.tinyfish.ai/v1"
+    # TinyFish.ai Configuration (key is read from backend/.env, which is git-ignored)
+    TINYFISH_API_KEY: str = ""
+    TINYFISH_SEARCH_URL: str = "https://api.search.tinyfish.ai/"
+    TINYFISH_FETCH_URL: str = "https://api.fetch.tinyfish.ai/"
+    TINYFISH_CACHE_TTL_SECONDS: int = 600
+    TINYFISH_TIMEOUT_SECONDS: float = 15.0
     
     # Simulation defaults
     SIMULATION_TICK_SECONDS: float = 2.0
@@ -63,6 +68,10 @@ class Settings(BaseSettings):
         }
     }
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # Resolve backend/.env regardless of the working directory the server is started from
+    model_config = SettingsConfigDict(
+        env_file=os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), ".env"),
+        extra="ignore",
+    )
 
 settings = Settings()

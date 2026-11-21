@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { Modal } from './Modal';
 import { api } from '../../services/api';
-import { DGCARule, WeatherAdvisory, AirspaceTrafficAnalysis, TinyFishStatus } from '../../types';
+import { DGCARule, WeatherAdvisory, AirspaceTrafficAnalysis, TinyFishStatus, TinyFishSource } from '../../types';
 
 interface TinyFishIntelligenceModalProps {
   isOpen: boolean;
@@ -29,10 +29,13 @@ export const TinyFishIntelligenceModal: React.FC<TinyFishIntelligenceModalProps>
   // Ask TinyFish State
   const [prompt, setPrompt] = useState<string>('');
   const [isAsking, setIsAsking] = useState<boolean>(false);
+  const [deepRead, setDeepRead] = useState<boolean>(false);
   const [chatHistory, setChatHistory] = useState<{
     sender: 'user' | 'tinyfish';
     text: string;
     citations?: string[];
+    sources?: TinyFishSource[];
+    isLive?: boolean;
     category?: string;
   }[]>([
     {
@@ -98,13 +101,15 @@ export const TinyFishIntelligenceModal: React.FC<TinyFishIntelligenceModalProps>
     setIsAsking(true);
 
     try {
-      const resp = await api.queryTinyFishAgent(userMsg);
+      const resp = await api.queryTinyFishAgent(userMsg, deepRead);
       setChatHistory((prev) => [
         ...prev,
         {
           sender: 'tinyfish',
           text: resp.answer,
           citations: resp.citations,
+          sources: resp.sources,
+          isLive: resp.is_live_tinyfish,
           category: resp.category
         }
       ]);
@@ -455,8 +460,34 @@ export const TinyFishIntelligenceModal: React.FC<TinyFishIntelligenceModalProps>
                             : 'bg-white border border-aeroborder text-slate-800 rounded-bl-none shadow-xs'
                         }`}
                       >
-                        <p>{msg.text}</p>
-                        {msg.citations && msg.citations.length > 0 && (
+                        {msg.sender === 'tinyfish' && msg.isLive !== undefined && (
+                          <span className={`inline-block mb-1.5 text-[9px] font-bold px-1.5 py-0.5 rounded ${
+                            msg.isLive ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'
+                          }`}>
+                            {msg.isLive ? '● LIVE WEB' : 'OFFLINE BASELINE'}
+                          </span>
+                        )}
+                        <p className="whitespace-pre-line">{msg.text}</p>
+                        {msg.sources && msg.sources.length > 0 ? (
+                          <div className="mt-2 pt-2 border-t border-slate-100 text-[10px] space-y-1">
+                            <span className="font-medium text-slate-500 block">Sources:</span>
+                            {msg.sources.map((src, sIdx) => (
+                              <a
+                                key={sIdx}
+                                href={src.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex items-center gap-1.5 text-cyan-700 hover:underline"
+                              >
+                                {src.verified_gov && (
+                                  <span className="bg-emerald-100 text-emerald-700 font-bold px-1 rounded shrink-0">GOV ✓</span>
+                                )}
+                                <span className="truncate">{src.title}</span>
+                                <span className="text-slate-400 shrink-0">{src.site_name}</span>
+                              </a>
+                            ))}
+                          </div>
+                        ) : msg.citations && msg.citations.length > 0 && (
                           <div className="mt-2 pt-2 border-t border-slate-100 text-[10px] text-slate-400 flex flex-wrap gap-1">
                             <span className="font-medium text-slate-500">Sources:</span>
                             {msg.citations.map((cite, cIdx) => (
@@ -484,8 +515,16 @@ export const TinyFishIntelligenceModal: React.FC<TinyFishIntelligenceModalProps>
                     value={prompt}
                     onChange={(e) => setPrompt(e.target.value)}
                     placeholder="Ask about DGCA rules, wind advisories, or depot routing..."
+                    maxLength={500}
                     className="flex-1 px-3 py-2 text-xs border border-aeroborder rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500"
                   />
+                  <label
+                    className="flex items-center gap-1 text-[10px] text-slate-600 select-none cursor-pointer"
+                    title="Also read the top source page with TinyFish Fetch (slower)"
+                  >
+                    <input type="checkbox" checked={deepRead} onChange={(e) => setDeepRead(e.target.checked)} />
+                    Deep read
+                  </label>
                   <button
                     type="submit"
                     disabled={isAsking || !prompt.trim()}

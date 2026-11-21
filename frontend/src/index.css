@@ -61,3 +61,9 @@ body {
 .radar-ping {
   animation: radar-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
+
+/* Swarm Traffic Lab: dark map backdrop while tiles load */
+.swarm-lab-map.leaflet-container { background: #05070d; }
+.swarm-lab-map .leaflet-control-attribution { background: rgba(2, 6, 23, 0.6); color: #64748b; }
+.swarm-lab-map .leaflet-control-attribution a { color: #94a3b8; }
+.swarm-lab-map .leaflet-tile-pane { filter: invert(1) hue-rotate(185deg) brightness(0.55) contrast(1.15) saturate(0.35); }

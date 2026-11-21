@@ -7,8 +7,13 @@ Provides live web retrieval & autonomous agent intelligence for:
 - Natural language query answering for UAV operators
 """
 
+import json
 import logging
-from typing import Dict, Any, List
+import re
+import statistics
+import time
+from typing import Dict, Any, List, Optional, Tuple
+from urllib.parse import urlparse
 import httpx
 from app.core.config import settings
 
@@ -96,104 +101,497 @@ FALLBACK_TRAFFIC_ANALYSIS = {
     "recommendation": "Delhi NCR Green Zone logistics lanes fully operational. Avoid South-West Dwarka approach during peak IGI airport civilian departure banks."
 }
 
+# Domains treated as authoritative for regulatory / meteorological data
+TRUSTED_GOV_SUFFIXES = (".gov.in", ".nic.in")
+DGCA_DOMAINS = "dgca.gov.in,digitalsky.dgca.gov.in,civilaviation.gov.in,pib.gov.in,egazette.gov.in"
+
+WARNING_TERMS = ("thunderstorm", "squall", "gust", "dust storm", "heavy rain", "dense fog", "hail", "orange alert", "red alert", "cyclone")
+RESTRICTION_TERMS = ("no-fly", "no fly", "ban", "prohibit", "restricted", "red zone", "notam", "temporary flight restriction")
+
+
+def _host(url: str) -> str:
+    try:
+        return (urlparse(url).hostname or "").lower()
+    except Exception:
+        return ""
+
+
+def _is_trusted(url: str) -> bool:
+    return _host(url).endswith(TRUSTED_GOV_SUFFIXES)
+
+
+NCR_TERMS = ("delhi", "ncr", "noida", "gurugram", "gurgaon", "ghaziabad", "faridabad", "dwarka", "igi airport")
+
+
+def _is_ncr(item: Dict[str, Any]) -> bool:
+    text = f"{item.get('title', '')} {item.get('snippet', '')}".lower()
+    return any(t in text for t in NCR_TERMS)
+
+
+def _classify(prompt: str) -> str:
+    p = prompt.lower()
+    if any(w in p for w in ("dgca", "rule", "permission", "green zone", "yellow zone", "red zone", "licen", "npnt", "digitalsky", "regulat")):
+        return "DGCA_REGULATORY"
+    if any(w in p for w in ("weather", "wind", "rain", "fog", "visibility", "storm", "temperature", "imd")):
+        return "METEOROLOGICAL_ADVISORY"
+    if any(w in p for w in ("traffic", "notam", "congestion", "no-fly", "no fly", "restriction", "airport")):
+        return "AIRSPACE_TRAFFIC"
+    return "GENERAL_AIRSPACE"
+
+
+BASELINE_ANSWERS = {
+    "DGCA_REGULATORY": (
+        "Under DGCA Drone Rules 2021 (amended 2023), Green Zone flights up to 400 ft (120 m) need no prior DigitalSky "
+        "permission for micro and small drones. Yellow Zones (8-12 km from an operational airport such as IGI or Hindon) "
+        "need ATC authorisation, and Red Zones need Central Government approval.",
+        ["DGCA Drone Rules 2021/2023", "DigitalSky Airspace Map v2"],
+    ),
+    "METEOROLOGICAL_ADVISORY": (
+        "Baseline IMD guidance for Delhi NCR: hold a 25% battery reserve when surface gusts exceed 30 km/h, and keep "
+        "lightweight payload flights below 80 m AGL where wind shear is lower.",
+        ["IMD Safdarjung Meteorological Station", "VIDP METAR"],
+    ),
+    "AIRSPACE_TRAFFIC": (
+        "The Central Vista / Rashtrapati Bhavan envelope is a permanent Red Zone. AeroSentinel drones should stay on "
+        "authorised sub-120 m corridor waypoints and avoid the IGI approach path during departure banks.",
+        ["AAI NOTAM Bulletin", "Delhi NCR UAV Traffic Grid"],
+    ),
+    "GENERAL_AIRSPACE": (
+        "AeroSentinel is monitoring 4 Delhi NCR depots with DigitalSky geofences. Every flight must keep the mandatory "
+        "20% battery reserve before cross-depot transit.",
+        ["AeroSentinel Telemetry Core", "DGCA CAR Series X"],
+    ),
+}
+
+SEARCH_PROFILES = {
+    "DGCA_REGULATORY": {"suffix": "DGCA drone rules India"},
+    "METEOROLOGICAL_ADVISORY": {"suffix": "Delhi NCR weather IMD", "domain_type": "news", "recency_minutes": 2880},
+    "AIRSPACE_TRAFFIC": {"suffix": "Delhi drone airspace restriction", "domain_type": "news", "recency_minutes": 20160},
+    "GENERAL_AIRSPACE": {"suffix": "drone operations Delhi NCR"},
+}
+
+
+# ---------------------------------------------------------------- live weather parsing
+WEATHER_SOURCES = {
+    "wttr.in": "https://wttr.in/Delhi?format=j1",
+    "Open-Meteo": ("https://api.open-meteo.com/v1/forecast?latitude=28.61&longitude=77.21"
+                   "&current=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,"
+                   "visibility,relative_humidity_2m"),
+    "timeanddate.com": "https://www.timeanddate.com/weather/india/new-delhi",
+}
+WEATHER_BASELINE = {"temperature_c": 24.0, "wind_speed_kmh": 8.0, "wind_dir_deg": 300.0, "gust_kmh": 14.0,
+                    "visibility_km": 6.0, "humidity_pct": 60.0, "condition": "Baseline (offline)"}
+
+
+def _json_in(text: str) -> Dict[str, Any]:
+    t = text.replace("\\_", "_").replace("```json", "").replace("```", "")
+    start, end = t.find("{"), t.rfind("}")
+    return json.loads(t[start:end + 1]) if start >= 0 and end > start else {}
+
+
+def _f(v: Any) -> Optional[float]:
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def _parse_wttr(text: str) -> Dict[str, Any]:
+    cur = (_json_in(text).get("current_condition") or [{}])[0]
+    desc = (cur.get("weatherDesc") or [{}])[0].get("value")
+    out = {"temperature_c": _f(cur.get("temp_C")), "wind_speed_kmh": _f(cur.get("windspeedKmph")),
+           "wind_dir_deg": _f(cur.get("winddirDegree")), "visibility_km": _f(cur.get("visibility")),
+           "humidity_pct": _f(cur.get("humidity")), "condition": desc}
+    return {k: v for k, v in out.items() if v is not None}
+
+
+def _parse_open_meteo(text: str) -> Dict[str, Any]:
+    cur = _json_in(text).get("current") or {}
+    vis = _f(cur.get("visibility"))
+    out = {"temperature_c": _f(cur.get("temperature_2m")), "wind_speed_kmh": _f(cur.get("wind_speed_10m")),
+           "wind_dir_deg": _f(cur.get("wind_direction_10m")), "gust_kmh": _f(cur.get("wind_gusts_10m")),
+           "visibility_km": round(vis / 1000.0, 2) if vis is not None else None,
+           "humidity_pct": _f(cur.get("relative_humidity_2m"))}
+    return {k: v for k, v in out.items() if v is not None}
+
+
+def _parse_timeanddate(text: str) -> Dict[str, Any]:
+    out: Dict[str, Any] = {}
+    m = re.search(r"(-?\d+)\s*°\s*([CF])", text)
+    if m:
+        t = float(m.group(1))
+        out["temperature_c"] = round((t - 32) * 5 / 9, 1) if m.group(2) == "F" else t
+    m = re.search(r"°[CF][\s|]*([A-Z][A-Za-z ,-]{2,40}?)\.", text)
+    if m:
+        out["condition"] = m.group(1).strip()
+    m = re.search(r"Wind:\s*(No wind|(\d+)\s*(mph|km/h))", text)
+    if m:
+        if m.group(1) == "No wind":
+            out["wind_speed_kmh"] = 0.0
+        else:
+            v = float(m.group(2))
+            out["wind_speed_kmh"] = round(v * 1.609, 1) if m.group(3) == "mph" else v
+    m = re.search(r"Visibility:[\s|]*([\d.]+)\s*(mi|km)", text)
+    if m:
+        v = float(m.group(1))
+        out["visibility_km"] = round(v * 1.609, 1) if m.group(2) == "mi" else v
+    m = re.search(r"Humidity:[\s|]*(\d+)\s*%", text)
+    if m:
+        out["humidity_pct"] = float(m.group(1))
+    return out
+
+
+_WX_PARSERS = {"wttr.in": _parse_wttr, "Open-Meteo": _parse_open_meteo, "timeanddate.com": _parse_timeanddate}
+
+
+class TinyFishError(Exception):
+    pass
+
+
 class TinyFishService:
+    """Client for TinyFish Search + Fetch with caching and graceful fallback.
+
+    The API key is only sent in the X-API-Key header to TinyFish hosts. It is never
+    returned by any endpoint or written to logs.
+    """
+
     def __init__(self):
-        self.api_key = settings.TINYFISH_API_KEY
-        self.api_base = settings.TINYFISH_API_BASE.rstrip("/")
+        self.api_key = settings.TINYFISH_API_KEY.strip()
+        self.search_url = settings.TINYFISH_SEARCH_URL
+        self.fetch_url = settings.TINYFISH_FETCH_URL
+        self.ttl = settings.TINYFISH_CACHE_TTL_SECONDS
+        self.timeout = settings.TINYFISH_TIMEOUT_SECONDS
+        self._cache: Dict[str, Tuple[float, Any]] = {}
+        self.stats: Dict[str, Any] = {"live_calls": 0, "cache_hits": 0, "failures": 0, "last_success_at": None, "last_error": None}
 
-    async def get_dgca_rules(self) -> List[Dict[str, Any]]:
-        if self.api_key:
+    # ------------------------------------------------------------------ helpers
+    @property
+    def live(self) -> bool:
+        return bool(self.api_key)
+
+    def set_api_key(self, key: str) -> None:
+        self.api_key = key.strip()
+        self._cache.clear()
+
+    def clear_cache(self) -> None:
+        self._cache.clear()
+
+    def _cache_get(self, k: str) -> Optional[Any]:
+        hit = self._cache.get(k)
+        if hit and time.time() - hit[0] < self.ttl:
+            self.stats["cache_hits"] += 1
+            return hit[1]
+        return None
+
+    def _record_error(self, msg: str) -> None:
+        self.stats["failures"] += 1
+        self.stats["last_error"] = msg
+        logger.warning("TinyFish call failed: %s", msg)
+
+    async def _request(self, method: str, url: str, **kwargs) -> Any:
+        if not self.live:
+            raise TinyFishError("No TinyFish API key configured")
+        headers = {"X-API-Key": self.api_key, "Accept": "application/json"}
+        timeout = kwargs.pop("timeout", None) or self.timeout
+        try:
+            async with httpx.AsyncClient(timeout=timeout) as client:
+                resp = await client.request(method, url, headers=headers, **kwargs)
+        except httpx.HTTPError as e:
+            self._record_error(f"network error: {type(e).__name__}")
+            raise TinyFishError("TinyFish unreachable") from None
+        if resp.status_code != 200:
+            code: Any = resp.status_code
             try:
-                async with httpx.AsyncClient(timeout=4.0) as client:
-                    resp = await client.get(
-                        f"{self.api_base}/search",
-                        headers={"Authorization": f"Bearer {self.api_key}"},
-                        params={"query": "site:digitalsky.dgca.gov.in drone rules updates 2024", "num_results": 3}
-                    )
-                    if resp.status_code == 200:
-                        data = resp.json()
-                        if "results" in data and len(data["results"]) > 0:
-                            return [
-                                {
-                                    "id": f"TF-DGCA-{idx}",
-                                    "title": item.get("title", "DGCA Circular"),
-                                    "category": "DGCA_LIVE",
-                                    "status": "ACTIVE",
-                                    "summary": item.get("snippet", item.get("description", "")),
-                                    "effective_date": "Current",
-                                    "source": item.get("url", "DigitalSky DGCA"),
-                                    "max_altitude_m": 120,
-                                    "impact_level": "HIGH"
-                                }
-                                for idx, item in enumerate(data["results"])
-                            ]
-            except Exception as e:
-                logger.warning(f"TinyFish live search failed, utilizing cached fallback: {e}")
+                code = resp.json().get("error", {}).get("code") or code
+            except Exception:
+                pass
+            self._record_error(f"HTTP {resp.status_code} ({code})")
+            raise TinyFishError(f"TinyFish returned HTTP {resp.status_code}")
+        self.stats["live_calls"] += 1
+        self.stats["last_success_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+        self.stats["last_error"] = None
+        return resp.json()
 
-        return FALLBACK_DGCA_RULES
+    async def search(self, query: str, purpose: Optional[str] = None, include_domains: Optional[str] = None,
+                     domain_type: Optional[str] = None, recency_minutes: Optional[int] = None) -> List[Dict[str, Any]]:
+        params: Dict[str, Any] = {"query": query[:2000], "location": "IN", "language": "en"}
+        if purpose:
+            params["purpose"] = purpose[:2000]
+        if include_domains:
+            params["include_domains"] = include_domains
+        if domain_type:
+            params["domain_type"] = domain_type
+        if recency_minutes:
+            params["recency_minutes"] = recency_minutes
+        key = "search:" + repr(sorted(params.items()))
+        cached = self._cache_get(key)
+        if cached is not None:
+            return cached
+        data = await self._request("GET", self.search_url, params=params)
+        results = data.get("results", []) or []
+        self._cache[key] = (time.time(), results)
+        return results
+
+    async def fetch(self, urls: List[str], purpose: Optional[str] = None,
+                    timeout: Optional[float] = None) -> List[Dict[str, Any]]:
+        body: Dict[str, Any] = {"urls": urls[:10], "format": "markdown", "per_url_timeout_ms": 12000}
+        if purpose:
+            body["purpose"] = purpose[:2000]
+        key = "fetch:" + repr(body)
+        cached = self._cache_get(key)
+        if cached is not None:
+            return cached
+        data = await self._request("POST", self.fetch_url, json=body, timeout=timeout)
+        results = data.get("results", []) or []
+        self._cache[key] = (time.time(), results)
+        return results
+
+    @staticmethod
+    def _source(item: Dict[str, Any]) -> Dict[str, Any]:
+        url = item.get("url", "")
+        return {
+            "title": item.get("title") or item.get("site_name") or url,
+            "url": url,
+            "site_name": item.get("site_name") or _host(url),
+            "date": item.get("date"),
+            "verified_gov": _is_trusted(url),
+        }
+
+    # ------------------------------------------------------------------ live weather -> ML features
+    async def get_live_weather(self) -> Dict[str, Any]:
+        """TinyFish Fetch reads three independent Delhi weather pages in ONE call, parses
+        each one, and fuses them (median for wind/temperature, worst case for visibility).
+        The fused values become live input features for the ML models."""
+        cached = self._cache_get("live_weather")
+        if cached is not None:
+            return cached
+        sources: List[Dict[str, Any]] = []
+        fetch_ms: Optional[int] = None
+        if self.live:
+            try:
+                started = time.time()
+                items = await self.fetch(
+                    list(WEATHER_SOURCES.values()),
+                    purpose="Read current Delhi weather: wind speed, wind direction, gusts, temperature, visibility",
+                    timeout=25.0,
+                )
+                fetch_ms = int((time.time() - started) * 1000)
+                for name, url in WEATHER_SOURCES.items():
+                    host = _host(url)
+                    it = next((x for x in items if x.get("url") == url), None) or \
+                        next((x for x in items if _host(x.get("url") or "") == host), None)
+                    text = (it or {}).get("text") or ""
+                    try:
+                        values = _WX_PARSERS[name](text) if text else {}
+                    except Exception:
+                        values = {}
+                    sources.append({"name": name, "url": url, "ok": bool(values), "values": values,
+                                    "chars_read": len(text), "latency_ms": (it or {}).get("latency_ms")})
+            except TinyFishError:
+                sources = []
+
+        ok = [src["values"] for src in sources if src["ok"]]
+
+        def _med(key: str) -> Optional[float]:
+            vals = [v[key] for v in ok if v.get(key) is not None]
+            return round(statistics.median(vals), 1) if vals else None
+
+        wind = _med("wind_speed_kmh")
+        fused: Dict[str, Any] = {
+            "temperature_c": _med("temperature_c"),
+            "wind_speed_kmh": wind,
+            "wind_dir_deg": next((v["wind_dir_deg"] for v in ok if v.get("wind_dir_deg") is not None), None),
+            "gust_kmh": _med("gust_kmh"),
+            "visibility_km": min((v["visibility_km"] for v in ok if v.get("visibility_km") is not None), default=None),
+            "humidity_pct": _med("humidity_pct"),
+            "condition": next((v["condition"] for v in ok if v.get("condition")), None),
+        }
+        if fused["gust_kmh"] is None and wind is not None:
+            fused["gust_kmh"] = round(wind * 1.5 + 3, 1)
+        if fused["gust_kmh"] is not None and wind is not None:
+            fused["gust_kmh"] = max(fused["gust_kmh"], wind)
+        live = bool(ok)
+        for k, v in WEATHER_BASELINE.items():
+            if fused.get(k) is None:
+                fused[k] = v
+        result = {
+            "live": live,
+            "mode": "LIVE_WEB" if live else "OFFLINE_BASELINE",
+            "observed_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+            "fused": fused,
+            "fusion_rule": "Median of sources for wind / temperature / humidity; worst-case (minimum) visibility",
+            "sources": sources,
+            "sources_ok": len(ok),
+            "fetch_ms": fetch_ms,
+        }
+        if live:
+            self._cache["live_weather"] = (time.time(), result)
+        return result
+
+    def cached_weather(self) -> Optional[Dict[str, Any]]:
+        """Last live weather reading without making a network call (for sync code paths)."""
+        hit = self._cache.get("live_weather")
+        return hit[1] if hit and time.time() - hit[0] < self.ttl else None
+
+    # ------------------------------------------------------------------ feeds
+    async def get_dgca_rules(self) -> List[Dict[str, Any]]:
+        live_rules: List[Dict[str, Any]] = []
+        if self.live:
+            try:
+                results = await self.search(
+                    "DGCA drone rules amendment airspace map India",
+                    purpose="Find current official Indian drone regulations for a drone fleet operator",
+                    include_domains=DGCA_DOMAINS,
+                )
+                # Source validation: only government domains count as regulatory data
+                trusted = [r for r in results if _is_trusted(r.get("url", ""))][:4]
+                for idx, item in enumerate(trusted):
+                    live_rules.append({
+                        "id": f"TF-DGCA-{idx + 1}",
+                        "title": item.get("title", "DGCA Circular"),
+                        "category": "DGCA_LIVE",
+                        "status": "ACTIVE",
+                        "summary": item.get("snippet", ""),
+                        "effective_date": item.get("date") or "Live (TinyFish)",
+                        "source": item.get("url", ""),
+                        "max_altitude_m": 120,
+                        "impact_level": "HIGH",
+                        "is_live": True,
+                    })
+            except TinyFishError:
+                pass
+        return live_rules + FALLBACK_DGCA_RULES
 
     async def get_weather_advisories(self) -> List[Dict[str, Any]]:
-        if self.api_key:
+        live: List[Dict[str, Any]] = []
+        if self.live:
             try:
-                async with httpx.AsyncClient(timeout=4.0) as client:
-                    resp = await client.get(
-                        f"{self.api_base}/fetch",
-                        headers={"Authorization": f"Bearer {self.api_key}"},
-                        params={"url": "https://mausam.imd.gov.in/delhi/mcdata/state_forecast.php"}
-                    )
-                    if resp.status_code == 200:
-                        logger.info("Retrieved live IMD weather feed via TinyFish fetch API")
-            except Exception as e:
-                logger.warning(f"TinyFish weather fetch fallback activated: {e}")
-
-        return FALLBACK_WEATHER_ADVISORIES
+                results = await self.search(
+                    "Delhi NCR weather today wind gust visibility IMD alert",
+                    purpose="Current weather hazards affecting drone flights in Delhi NCR",
+                    domain_type="news",
+                    recency_minutes=2880,
+                )
+                # Delhi NCR items first; only NCR items can raise a WARNING
+                results = sorted(results, key=lambda r: not _is_ncr(r))
+                for idx, item in enumerate(results[:3]):
+                    text = f"{item.get('title', '')} {item.get('snippet', '')}".lower()
+                    warning = _is_ncr(item) and any(t in text for t in WARNING_TERMS)
+                    live.append({
+                        "id": f"TF-WX-{idx + 1}",
+                        "station": item.get("site_name") or _host(item.get("url", "")),
+                        "severity": "WARNING" if warning else "INFO",
+                        "alert_type": "LIVE_WEB_ADVISORY",
+                        "headline": item.get("title", "Weather update"),
+                        "details": item.get("snippet", ""),
+                        "recommended_action": (
+                            "Raise battery reserve to 25% and hold lightweight payload flights until conditions are confirmed."
+                            if warning else "No flight change needed; keep monitoring."
+                        ),
+                        "valid_until": item.get("date") or "Last 48 h",
+                        "grounding_recommended": False,
+                        "source": item.get("url", ""),
+                        "is_live": True,
+                    })
+            except TinyFishError:
+                pass
+        return live + FALLBACK_WEATHER_ADVISORIES
 
     async def get_airspace_traffic_analysis(self) -> Dict[str, Any]:
-        return FALLBACK_TRAFFIC_ANALYSIS
+        analysis: Dict[str, Any] = {
+            **FALLBACK_TRAFFIC_ANALYSIS,
+            "notam_alerts": list(FALLBACK_TRAFFIC_ANALYSIS["notam_alerts"]),
+            "is_live": False,
+        }
+        if self.live:
+            try:
+                results = await self.search(
+                    "Delhi drone ban no-fly zone restriction order",
+                    purpose="Recent drone flight restrictions or no-fly orders in Delhi NCR",
+                    domain_type="news",
+                    recency_minutes=43200,
+                )
+                live_alerts = []
+                # Only Delhi NCR restrictions are relevant to this fleet
+                drone_terms = ("drone", "uav", "no-fly", "no fly", "airspace", "paraglid", "unmanned")
+                relevant = [
+                    r for r in results
+                    if _is_ncr(r) and any(t in f"{r.get('title', '')} {r.get('snippet', '')}".lower() for t in drone_terms)
+                ]
+                for idx, item in enumerate(relevant[:3]):
+                    text = f"{item.get('title', '')} {item.get('snippet', '')}".lower()
+                    live_alerts.append({
+                        "code": f"TF-LIVE-{idx + 1}",
+                        "corridor": item.get("title", "Delhi NCR"),
+                        "restriction": item.get("snippet", ""),
+                        "status": "RESTRICTED" if any(t in text for t in RESTRICTION_TERMS) else "CAUTION",
+                        "source": item.get("url", ""),
+                    })
+                if live_alerts:
+                    analysis["notam_alerts"] = live_alerts + analysis["notam_alerts"]
+                    analysis["is_live"] = True
+                    if any(a["status"] == "RESTRICTED" for a in live_alerts):
+                        analysis["airspace_status"] = "ELEVATED_RESTRICTIONS"
+            except TinyFishError:
+                pass
+        return analysis
 
-    async def query_agent(self, prompt: str) -> Dict[str, Any]:
-        prompt_lower = prompt.lower()
-        if "dgca" in prompt_lower or "rule" in prompt_lower or "permission" in prompt_lower or "green zone" in prompt_lower:
-            answer = (
-                "Under DGCA Drone Rules (Amended 2023), flights in designated Green Zones up to 400 ft (120 m) "
-                "do not require prior DigitalSky flight permission for micro (<2kg) and small (<25kg) drones. "
-                "However, if operating within 8-12 km of IGI Airport or Hindon AFB (Yellow Zone), ATC pre-authorization "
-                "and an active NPNT token are mandatory."
-            )
-            citations = ["DGCA Drone Rules 2021/2023", "DigitalSky Airspace Map v2"]
-            category = "DGCA_REGULATORY"
-        elif "weather" in prompt_lower or "wind" in prompt_lower or "rain" in prompt_lower:
-            answer = (
-                "Current IMD Delhi NCR advisory warns of gusty crosswinds (up to 32 km/h) across the Dwarka-Gurugram "
-                "transit corridor. Micro-drones (Sentinel-100 series) should restrict payload weight by 20% "
-                "or operate below 80m AGL where wind shear is minimal."
-            )
-            citations = ["IMD Safdarjung Meteorological Station", "VIDP METAR"]
-            category = "METEOROLOGICAL_ADVISORY"
-        elif "traffic" in prompt_lower or "notam" in prompt_lower or "congestion" in prompt_lower:
-            answer = (
-                "Airspace density along Connaught Place - Noida logistics corridor is nominal (Index 42/100). "
-                "Active NOTAM DEL-2401 enforces strict no-fly near Central Vista / Rashtrapati Bhavan. "
-                "All AeroSentinel drones should stay on authorized sub-120m highway bypass waypoints."
-            )
-            citations = ["Airports Authority of India (AAI) NOTAM Bulletin", "Delhi NCR UAV Traffic Grid"]
-            category = "AIRSPACE_TRAFFIC"
-        else:
-            answer = (
-                f"TinyFish Airspace Sentinel evaluated your query: '{prompt}'. AeroSentinel is actively monitoring 4 Delhi NCR depots "
-                "with synchronized DigitalSky 2.0 geofences and real-time IMD micro-climate telemetry. Ensure all flights maintain "
-                "the mandatory 20% battery reserve limit before initiating cross-depot transit."
-            )
-            citations = ["AeroSentinel Telemetry Core", "DGCA CAR Series X"]
-            category = "GENERAL_AIRSPACE"
+    # ------------------------------------------------------------------ agent
+    async def query_agent(self, prompt: str, deep: bool = False) -> Dict[str, Any]:
+        category = _classify(prompt)
+        baseline, citations = BASELINE_ANSWERS[category]
+        sources: List[Dict[str, Any]] = []
+        live_used = False
+        error: Optional[str] = None
+        answer = baseline
+
+        if self.live:
+            profile = SEARCH_PROFILES[category]
+            try:
+                results = await self.search(
+                    f"{prompt} {profile['suffix']}",
+                    purpose=f"Answer a drone operator question about Delhi NCR airspace: {prompt}",
+                    domain_type=profile.get("domain_type"),
+                    recency_minutes=profile.get("recency_minutes"),
+                )
+                if not results and (profile.get("domain_type") or profile.get("recency_minutes")):
+                    # Filtered news search was empty: retry once as a broad web search
+                    results = await self.search(
+                        f"{prompt} {profile['suffix']}",
+                        purpose=f"Answer a drone operator question about Delhi NCR airspace: {prompt}",
+                    )
+                # Official government sources first, then search rank
+                results = sorted(results, key=lambda r: (not _is_trusted(r.get("url", "")), r.get("position", 99)))[:4]
+                if results:
+                    live_used = True
+                    sources = [self._source(r) for r in results]
+                    findings = "\n".join(
+                        f"• {r.get('title', '').strip()}: {r.get('snippet', '').strip()}" for r in results[:3]
+                    )
+                    answer = f"{baseline}\n\nLive web findings (TinyFish):\n{findings}"
+
+                    if deep:
+                        top = results[0].get("url")
+                        try:
+                            pages = await self.fetch([top], purpose=prompt)
+                            if pages and pages[0].get("text"):
+                                excerpt = " ".join(pages[0]["text"].split())[:700]
+                                answer += f"\n\nExcerpt from {_host(top)}:\n{excerpt}…"
+                        except TinyFishError:
+                            pass
+            except TinyFishError as e:
+                error = str(e)
 
         return {
             "query": prompt,
             "answer": answer,
             "category": category,
-            "citations": citations,
-            "is_live_tinyfish": bool(self.api_key),
-            "status": "SUCCESS"
+            "citations": [s["title"] for s in sources] or citations,
+            "sources": sources,
+            "is_live_tinyfish": live_used,
+            "error": error,
+            "status": "SUCCESS",
         }
+
 
 tinyfish_service = TinyFishService()

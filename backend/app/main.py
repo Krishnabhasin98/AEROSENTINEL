@@ -6,7 +6,7 @@ from app.core.config import settings
 from app.db.database import engine, Base, SessionLocal
 from app.db.seed import seed_database
 from app.simulation.simulator import simulator
-from app.api import depots, drones, missions, swarms, airspace, dashboard, simulation, analytics, events, ws, tinyfish
+from app.api import depots, drones, missions, swarms, airspace, dashboard, simulation, analytics, events, ws, tinyfish, ml
 
 logging.basicConfig(
     level=logging.INFO,
@@ -25,6 +25,13 @@ async def lifespan(app: FastAPI):
     finally:
         db.close()
     
+    # Warm the ML models and the TinyFish live-weather cache in the background
+    import asyncio
+    from app.ml import model as ml_model
+    from app.services.tinyfish_service import tinyfish_service
+    asyncio.get_running_loop().run_in_executor(None, ml_model.model_card)
+    asyncio.create_task(tinyfish_service.get_live_weather())
+
     # Auto-start telemetry simulator loop
     await simulator.start()
     logger.info("AeroSentinel Telemetry Engine active and ready.")
@@ -75,4 +82,5 @@ app.include_router(simulation.router, prefix=settings.API_V1_STR, tags=["Simulat
 app.include_router(analytics.router, prefix=settings.API_V1_STR, tags=["Analytics"])
 app.include_router(events.router, prefix=settings.API_V1_STR, tags=["System Events"])
 app.include_router(tinyfish.router, prefix=settings.API_V1_STR, tags=["TinyFish Intelligence"])
+app.include_router(ml.router, prefix=settings.API_V1_STR, tags=["AI/ML Risk Engine"])
 app.include_router(ws.router, tags=["WebSockets"])

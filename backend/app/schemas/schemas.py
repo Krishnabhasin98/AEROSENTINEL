@@ -149,6 +149,7 @@ class RoutePlanRequest(BaseModel):
     origin_depot_id: int
     destination_depot_id: int
     drone_id: int
+    payload_kg: float = Field(2.0, ge=0.0, le=5.0)
 
 class RouteFactor(BaseModel):
     category: str
@@ -171,6 +172,9 @@ class RoutePlanResponse(BaseModel):
     risk_level: str
     risk_factors: List[RouteFactor] = []
     route_waypoints: List[List[float]] = [] # [[lat, lng], ...]
+    routing: Optional[Dict[str, Any]] = None # A* search statistics: detour, zones avoided, nodes expanded
+    formula_battery_pct: Optional[float] = None
+    ml: Optional[Dict[str, Any]] = None
 
 class MissionCreate(BaseModel):
     name: str

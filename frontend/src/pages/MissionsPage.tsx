@@ -237,12 +237,14 @@ export const MissionsPage: React.FC = () => {
                 <AlertTriangle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
                 <div className="space-y-1">
                   <h5 className="font-bold text-xs uppercase tracking-wide">
-                    Flight Dispatch Disqualified: Battery Reserve Violation
+                    Flight Dispatch Disqualified: {routePlan.rejection_reason?.startsWith('Battery') ? 'Battery Reserve Violation' : 'Airspace Restriction'}
                   </h5>
                   <p className="text-xs">{routePlan.rejection_reason}</p>
-                  <p className="text-[11px] text-red-600 font-semibold mt-1">
-                    Suggestion: Re-assign to an aircraft with &ge; 70% charge or dock current drone for fast DC charging.
-                  </p>
+                  {routePlan.rejection_reason?.startsWith('Battery') && (
+                    <p className="text-[11px] text-red-600 font-semibold mt-1">
+                      Suggestion: Re-assign to an aircraft with &ge; 70% charge or dock current drone for fast DC charging.
+                    </p>
+                  )}
                 </div>
               </div>
             ) : (
@@ -283,6 +285,114 @@ export const MissionsPage: React.FC = () => {
                 </span>
               </div>
             </div>
+
+            {/* A* corridor search */}
+            {routePlan.routing && (
+              <div className="p-3.5 rounded-xl border border-teal-200 bg-teal-50/60 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="px-1.5 py-0.5 rounded bg-teal-700 text-white text-[9px] font-bold tracking-wider">A*</span>
+                    <span className="text-xs font-bold text-navy">Corridor search around red zones, 30 m+ towers and the DMRC metro</span>
+                  </div>
+                  <span className="text-[10px] font-mono text-slate-500">
+                    {routePlan.routing.nodes_expanded.toLocaleString()} cells explored · {routePlan.routing.compute_ms} ms
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs font-mono">
+                  <div className="p-2 rounded-lg bg-white/80 border border-white">
+                    <span className="text-[10px] text-slate-400 font-sans block">Straight line</span>
+                    <span className="font-bold text-slate-500">{routePlan.routing.straight_line_km} km</span>
+                  </div>
+                  <div className="p-2 rounded-lg bg-white/80 border border-white">
+                    <span className="text-[10px] text-slate-400 font-sans block">Safe A* corridor</span>
+                    <span className="font-bold text-navy">{routePlan.routing.path_km} km</span>
+                  </div>
+                  <div className="p-2 rounded-lg bg-white/80 border border-white">
+                    <span className="text-[10px] text-slate-400 font-sans block">Detour cost</span>
+                    <span className="font-bold text-teal-700">+{routePlan.routing.detour_km} km</span>
+                  </div>
+                  <div className="p-2 rounded-lg bg-white/80 border border-white">
+                    <span className="text-[10px] text-slate-400 font-sans block">Zones checked</span>
+                    <span className="font-bold text-navy">{routePlan.routing.red_zones_considered} red · {routePlan.routing.hazards_considered} hazard</span>
+                  </div>
+                  {routePlan.routing.towers_considered !== undefined && (
+                    <>
+                      <div className="p-2 rounded-lg bg-white/80 border border-white">
+                        <span className="text-[10px] text-slate-400 font-sans block">Towers ≥30 m in the way</span>
+                        <span className="font-bold text-navy">
+                          <span className="text-slate-400 line-through mr-1">{routePlan.routing.towers_on_straight_line}</span>
+                          {routePlan.routing.towers_on_route}
+                        </span>
+                        <span className="text-[10px] text-slate-400 font-sans block">{routePlan.routing.towers_considered} checked{routePlan.routing.tallest_tower_avoided_m ? ` · tallest ${Math.round(routePlan.routing.tallest_tower_avoided_m)} m avoided` : ''}</span>
+                      </div>
+                      <div className="p-2 rounded-lg bg-white/80 border border-white">
+                        <span className="text-[10px] text-slate-400 font-sans block">Flying over DMRC metro</span>
+                        <span className="font-bold text-navy">
+                          <span className="text-slate-400 line-through mr-1">{routePlan.routing.metro_km_straight_line} km</span>
+                          {routePlan.routing.metro_km_on_route} km
+                        </span>
+                        <span className="text-[10px] text-slate-400 font-sans block">{routePlan.routing.metro_crossings} right-angle crossings</span>
+                      </div>
+                      <div className="p-2 rounded-lg bg-white/80 border border-white">
+                        <span className="text-[10px] text-slate-400 font-sans block">Search grid</span>
+                        <span className="font-bold text-navy">{(routePlan.routing.grid_cells / 1000).toFixed(0)}k cells · 100 m</span>
+                        <span className="text-[10px] text-slate-400 font-sans block">{routePlan.routing.metro_segments_considered} metro segments</span>
+                      </div>
+                      <div className="p-2 rounded-lg bg-white/80 border border-white">
+                        <span className="text-[10px] text-slate-400 font-sans block">Hub take-off circle</span>
+                        <span className="font-bold text-navy">400 m vertical</span>
+                        <span className="text-[10px] text-slate-400 font-sans block">{routePlan.routing.towers_exempt_at_hubs} towers inside it</span>
+                      </div>
+                    </>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-600">
+                  {routePlan.routing.zones_avoided.length > 0
+                    ? <>The straight line would cross <b>{routePlan.routing.zones_avoided.join(' and ')}</b>; A* routes around with at least 300 m clearance.</>
+                    : <>No red zone lies on the straight line.</>}
+                  {' '}A* never enters a 30 m+ tower's 50 m clearance and keeps metro flying to short, right-angle crossings. Map data: © OpenStreetMap contributors.
+                </p>
+              </div>
+            )}
+
+            {/* AI/ML assessment */}
+            {routePlan.ml && !routePlan.ml.error && (
+              <div className="p-3.5 rounded-xl border border-violet-200 bg-gradient-to-r from-violet-50 to-teal-50 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="px-1.5 py-0.5 rounded bg-violet-600 text-white text-[9px] font-bold tracking-wider">AI/ML</span>
+                    <span className="text-xs font-bold text-navy">Gradient-boosted battery & risk prediction</span>
+                  </div>
+                  <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${routePlan.ml.context?.weather_live ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-amber-50 border-amber-200 text-amber-700'}`}>
+                    {routePlan.ml.context?.weather_live ? `● Live TinyFish weather · ${routePlan.ml.context?.weather_condition ?? ''}` : 'Baseline weather (TinyFish offline)'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs font-mono">
+                  <div className="p-2 rounded-lg bg-white/80 border border-white">
+                    <span className="text-[10px] text-slate-400 font-sans block">Old formula</span>
+                    <span className="font-bold text-slate-500">{routePlan.formula_battery_pct}%</span>
+                  </div>
+                  <div className="p-2 rounded-lg bg-white/80 border border-white">
+                    <span className="text-[10px] text-slate-400 font-sans block">ML expected drain</span>
+                    <span className="font-bold text-aeroblue">{routePlan.ml.battery_pct_this_drone}%</span>
+                  </div>
+                  <div className="p-2 rounded-lg bg-white/80 border border-white">
+                    <span className="text-[10px] text-slate-400 font-sans block">ML P90 budget</span>
+                    <span className="font-bold text-navy">{routePlan.ml.battery_p90_pct_this_drone}%</span>
+                  </div>
+                  <div className="p-2 rounded-lg bg-white/80 border border-white">
+                    <span className="text-[10px] text-slate-400 font-sans block">ML disruption risk</span>
+                    <span className="font-bold text-orange-700">{routePlan.ml.risk_score} / 100</span>
+                  </div>
+                </div>
+                <p className="text-[11px] text-slate-600">
+                  Dispatch budget uses <b>{routePlan.ml.dispatch_basis === 'ML_P90' ? 'the ML P90 prediction (stricter than the formula)' : 'the formula (already covers the ML prediction)'}</b>.
+                  {routePlan.ml.risk_drivers.length > 0 && (
+                    <> Top drivers: {routePlan.ml.risk_drivers.slice(0, 3).map((d) => `${d.label} ${d.display} (+${d.risk_delta_pts} pts)`).join(' · ')}.</>
+                  )}
+                </p>
+              </div>
+            )}
 
             {/* Risk Factors List */}
             {routePlan.risk_factors.length > 0 && (

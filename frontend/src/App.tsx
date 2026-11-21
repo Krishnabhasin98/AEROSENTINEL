@@ -12,6 +12,8 @@ import { AirspacePage } from './pages/AirspacePage';
 import { FleetPage } from './pages/FleetPage';
 import { DepotsPage } from './pages/DepotsPage';
 import { SwarmsPage } from './pages/SwarmsPage';
+import { SwarmLabPage } from './pages/SwarmLabPage';
+import { MLEnginePage } from './pages/MLEnginePage';
 import { MissionsPage } from './pages/MissionsPage';
 import { BatteryPage } from './pages/BatteryPage';
 import { AnalyticsPage } from './pages/AnalyticsPage';
@@ -35,7 +37,7 @@ export const App: React.FC = () => {
     const tabParam = urlParams.get('tab') || hash;
     const validTabs: NavigationTab[] = [
       'overview', 'telemetry', 'airspace', 'fleet', 'depots',
-      'swarms', 'missions', 'battery', 'analytics', 'settings'
+      'swarms', 'swarmlab', 'mlengine', 'missions', 'battery', 'analytics', 'settings'
     ];
     if (tabParam && validTabs.includes(tabParam as NavigationTab)) {
       setActiveTab(tabParam as NavigationTab);
@@ -84,6 +86,10 @@ export const App: React.FC = () => {
         return <DepotsPage />;
       case 'swarms':
         return <SwarmsPage />;
+      case 'swarmlab':
+        return <SwarmLabPage />;
+      case 'mlengine':
+        return <MLEnginePage />;
       case 'missions':
         return <MissionsPage />;
       case 'battery':

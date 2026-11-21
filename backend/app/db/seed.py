@@ -10,7 +10,7 @@ from app.models.swarm import SwarmTeam
 from app.models.mission import Mission
 from app.models.airspace import AirspaceObservation
 from app.models.system_event import SystemEvent
-from app.services.route_service import generate_flight_corridor_waypoints, haversine_distance_km
+from app.services.route_service import airspace_zones, generate_flight_corridor_waypoints, haversine_distance_km
 from app.core.utils import get_utc_now
 
 def seed_database(db: Session):
@@ -360,7 +360,7 @@ def seed_database(db: Session):
 
         # In-Progress Mission for AERO-V1 from Dwarka to Connaught Place
         if v1_drone and dwk and cp:
-            wps = generate_flight_corridor_waypoints(dwk.latitude, dwk.longitude, cp.latitude, cp.longitude, 20)
+            wps = generate_flight_corridor_waypoints(dwk.latitude, dwk.longitude, cp.latitude, cp.longitude, zones=airspace_zones(db))
             dist = 0.0
             for i in range(len(wps) - 1):
                 dist += haversine_distance_km(wps[i][0], wps[i][1], wps[i+1][0], wps[i+1][1])
@@ -397,7 +397,7 @@ def seed_database(db: Session):
 
         # Completed mission for historical record
         if cp and nda:
-            wps_comp = generate_flight_corridor_waypoints(cp.latitude, cp.longitude, nda.latitude, nda.longitude, 15)
+            wps_comp = generate_flight_corridor_waypoints(cp.latitude, cp.longitude, nda.latitude, nda.longitude, zones=airspace_zones(db))
             m_comp = Mission(
                 mission_code="MSN-DEL-799",
                 name="Cyber City Routine Avionics Transport",
@@ -457,4 +457,28 @@ def seed_database(db: Session):
             db.add(ev)
         db.commit()
 
+    ensure_extra_red_zones(db)
     print("AeroSentinel database initialized and seeded successfully.")
+
+
+# DGCA red zones added after the first release. Inserted by name, so existing databases get them too.
+EXTRA_RED_ZONES = [
+    dict(name="Safdarjung Airport Restricted Zone", latitude=28.5845, longitude=77.2058, radius_m=2000.0,
+         altitude_max_m=1200.0, severity="CRITICAL",
+         details="Safdarjung Airport (VIDD), central Delhi. DGCA red zone (simulated 2 km buffer). Zero drone flight tolerance."),
+    dict(name="Hindon Air Force Station Restricted Zone", latitude=28.6996, longitude=77.3584, radius_m=4000.0,
+         altitude_max_m=1500.0, severity="CRITICAL",
+         details="Hindon Air Force Station and civil enclave, Ghaziabad. Military red zone (simulated 4 km buffer). Zero drone flight tolerance."),
+]
+
+
+def ensure_extra_red_zones(db: Session):
+    have = {name for (name,) in db.query(AirspaceObservation.name).all()}
+    added = False
+    for z in EXTRA_RED_ZONES:
+        if z["name"] not in have:
+            db.add(AirspaceObservation(category="RESTRICTED_ZONE", altitude_min_m=0.0, confidence_pct=100.0,
+                                       verified=True, is_hard_constraint=True, **z))
+            added = True
+    if added:
+        db.commit()

@@ -15,6 +15,7 @@ from app.schemas.schemas import (
     RoutePlanRequest, RoutePlanResponse
 )
 from app.services.route_service import evaluate_route_plan, generate_flight_corridor_waypoints
+from app.services.tinyfish_service import tinyfish_service
 
 router = APIRouter()
 
@@ -50,13 +51,17 @@ def format_mission_response(m: Mission, db: Session) -> dict:
     }
 
 @router.post("/missions/plan", response_model=RoutePlanResponse)
-def plan_mission_route(req: RoutePlanRequest, db: Session = Depends(get_db)):
+async def plan_mission_route(req: RoutePlanRequest, db: Session = Depends(get_db)):
+    # TinyFish live web weather (cached 10 min) feeds the ML models
+    weather = await tinyfish_service.get_live_weather()
     try:
         plan = evaluate_route_plan(
             db,
             origin_depot_id=req.origin_depot_id,
             destination_depot_id=req.destination_depot_id,
-            drone_id=req.drone_id
+            drone_id=req.drone_id,
+            weather=weather,
+            payload_kg=req.payload_kg,
         )
         return plan
     except ValueError as e:
@@ -93,7 +98,8 @@ def create_mission(mission_in: MissionCreate, db: Session = Depends(get_db)):
             db,
             origin_depot_id=mission_in.origin_depot_id,
             destination_depot_id=mission_in.destination_depot_id,
-            drone_id=mission_in.drone_id
+            drone_id=mission_in.drone_id,
+            weather=tinyfish_service.cached_weather(),
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))

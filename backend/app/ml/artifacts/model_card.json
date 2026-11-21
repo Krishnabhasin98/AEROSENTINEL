@@ -1,0 +1,253 @@
+{
+  "version": "1.0.0",
+  "trained_at": "2026-11-20 22:19:40",
+  "train_seconds": 10.8,
+  "samples": {
+    "total": 60000,
+    "train": 48000,
+    "test": 12000
+  },
+  "dataset": "Physics-informed synthetic Delhi NCR flights (energy model + disruption hazard model + noise)",
+  "features": [
+    {
+      "name": "distance_km",
+      "label": "Route distance",
+      "unit": "km",
+      "min": 1.0,
+      "max": 40.0,
+      "reference": null
+    },
+    {
+      "name": "payload_kg",
+      "label": "Payload",
+      "unit": "kg",
+      "min": 0.0,
+      "max": 5.0,
+      "reference": 2.0
+    },
+    {
+      "name": "wind_speed_kmh",
+      "label": "Wind speed",
+      "unit": "km/h",
+      "min": 0.0,
+      "max": 45.0,
+      "reference": 5.0
+    },
+    {
+      "name": "wind_rel_angle_deg",
+      "label": "Wind angle vs route (0=headwind)",
+      "unit": "deg",
+      "min": 0.0,
+      "max": 180.0,
+      "reference": 90.0
+    },
+    {
+      "name": "gust_kmh",
+      "label": "Wind gusts",
+      "unit": "km/h",
+      "min": 0.0,
+      "max": 70.0,
+      "reference": 8.0
+    },
+    {
+      "name": "temperature_c",
+      "label": "Temperature",
+      "unit": "\u00b0C",
+      "min": 0.0,
+      "max": 48.0,
+      "reference": 25.0
+    },
+    {
+      "name": "visibility_km",
+      "label": "Visibility",
+      "unit": "km",
+      "min": 0.2,
+      "max": 10.0,
+      "reference": 10.0
+    },
+    {
+      "name": "bird_activity",
+      "label": "Bird activity index",
+      "unit": "0-1",
+      "min": 0.0,
+      "max": 1.0,
+      "reference": 0.1
+    },
+    {
+      "name": "traffic_density",
+      "label": "Corridor traffic index",
+      "unit": "0-150",
+      "min": 0.0,
+      "max": 150.0,
+      "reference": 10.0
+    },
+    {
+      "name": "hazard_proximity_km",
+      "label": "Nearest hazard zone",
+      "unit": "km",
+      "min": 0.0,
+      "max": 10.0,
+      "reference": 10.0
+    },
+    {
+      "name": "hour",
+      "label": "Hour of day (IST)",
+      "unit": "h",
+      "min": 0.0,
+      "max": 23.0,
+      "reference": 12.0
+    },
+    {
+      "name": "battery_health_pct",
+      "label": "Battery health",
+      "unit": "%",
+      "min": 60.0,
+      "max": 100.0,
+      "reference": 100.0
+    }
+  ],
+  "battery_model": {
+    "algorithm": "Gradient Boosted Trees (HistGradientBoostingRegressor, 400 trees)",
+    "target": "Battery % consumed by the flight",
+    "r2": 0.9889,
+    "mae_pct": 2.782,
+    "formula_mae_pct": 18.729,
+    "formula_r2": 0.5105,
+    "underestimate_rate_pct": 23.04,
+    "formula_underestimate_rate_pct": 85.28,
+    "p90_underestimate_rate_pct": 4.95,
+    "p90_coverage_pct": 85.9,
+    "p90_algorithm": "Quantile Gradient Boosting (q=0.90) - conservative upper bound used for dispatch",
+    "feature_importance": [
+      {
+        "feature": "distance_km",
+        "label": "Route distance",
+        "importance": 0.5572
+      },
+      {
+        "feature": "battery_health_pct",
+        "label": "Battery health",
+        "importance": 0.1264
+      },
+      {
+        "feature": "payload_kg",
+        "label": "Payload",
+        "importance": 0.1096
+      },
+      {
+        "feature": "wind_rel_angle_deg",
+        "label": "Wind angle vs route (0=headwind)",
+        "importance": 0.1081
+      },
+      {
+        "feature": "wind_speed_kmh",
+        "label": "Wind speed",
+        "importance": 0.044
+      },
+      {
+        "feature": "temperature_c",
+        "label": "Temperature",
+        "importance": 0.0265
+      },
+      {
+        "feature": "gust_kmh",
+        "label": "Wind gusts",
+        "importance": 0.0247
+      },
+      {
+        "feature": "hazard_proximity_km",
+        "label": "Nearest hazard zone",
+        "importance": 0.0034
+      },
+      {
+        "feature": "visibility_km",
+        "label": "Visibility",
+        "importance": 0.0
+      },
+      {
+        "feature": "bird_activity",
+        "label": "Bird activity index",
+        "importance": 0.0
+      },
+      {
+        "feature": "traffic_density",
+        "label": "Corridor traffic index",
+        "importance": 0.0
+      },
+      {
+        "feature": "hour",
+        "label": "Hour of day (IST)",
+        "importance": 0.0
+      }
+    ]
+  },
+  "risk_model": {
+    "algorithm": "Gradient Boosted Trees (HistGradientBoostingClassifier, 300 trees)",
+    "target": "Probability of mission disruption (abort / emergency landing / near-miss)",
+    "roc_auc": 0.8027,
+    "brier": 0.1154,
+    "base_rate_pct": 18.06,
+    "feature_importance": [
+      {
+        "feature": "hazard_proximity_km",
+        "label": "Nearest hazard zone",
+        "importance": 0.2125
+      },
+      {
+        "feature": "gust_kmh",
+        "label": "Wind gusts",
+        "importance": 0.1765
+      },
+      {
+        "feature": "bird_activity",
+        "label": "Bird activity index",
+        "importance": 0.1572
+      },
+      {
+        "feature": "visibility_km",
+        "label": "Visibility",
+        "importance": 0.1185
+      },
+      {
+        "feature": "traffic_density",
+        "label": "Corridor traffic index",
+        "importance": 0.0921
+      },
+      {
+        "feature": "wind_speed_kmh",
+        "label": "Wind speed",
+        "importance": 0.0668
+      },
+      {
+        "feature": "distance_km",
+        "label": "Route distance",
+        "importance": 0.0582
+      },
+      {
+        "feature": "battery_health_pct",
+        "label": "Battery health",
+        "importance": 0.0531
+      },
+      {
+        "feature": "hour",
+        "label": "Hour of day (IST)",
+        "importance": 0.0397
+      },
+      {
+        "feature": "payload_kg",
+        "label": "Payload",
+        "importance": 0.0246
+      },
+      {
+        "feature": "temperature_c",
+        "label": "Temperature",
+        "importance": 0.0007
+      },
+      {
+        "feature": "wind_rel_angle_deg",
+        "label": "Wind angle vs route (0=headwind)",
+        "importance": 0.0
+      }
+    ]
+  }
+}

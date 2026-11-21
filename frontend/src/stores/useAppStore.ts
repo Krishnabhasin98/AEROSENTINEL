@@ -12,6 +12,8 @@ export type NavigationTab =
   | 'fleet'
   | 'depots'
   | 'swarms'
+  | 'swarmlab'
+  | 'mlengine'
   | 'missions'
   | 'battery'
   | 'analytics'
@@ -24,6 +26,8 @@ interface MapLayers {
   obstacles: boolean;
   birds: boolean;
   restricted: boolean;
+  metro: boolean;
+  towers: boolean;
 }
 
 interface AppStoreState {
@@ -109,6 +113,8 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     obstacles: true,
     birds: true,
     restricted: true,
+    metro: true,
+    towers: true,
   },
   toggleLayer: (layer) =>
     set((state) => ({

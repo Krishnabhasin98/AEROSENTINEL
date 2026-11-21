@@ -129,6 +129,17 @@ export interface AirspaceObservation {
   updated_at: string;
 }
 
+/** OpenStreetMap restriction layers used by the A* planner (GET /airspace/layers). */
+export interface MetroSegment { line: string; colour: string; underground: boolean; coords: [number, number][] }
+export interface TallBuilding { name: string; lat: number; lng: number; height_m: number; radius_m: number; height_source: string }
+export interface AirspaceLayers {
+  source: string | null;
+  notes: string[];
+  policy: { tower_margin_m: number; hub_takeoff_exempt_m: number; metro_half_width_m: number; metro_cost_multiplier: number; red_zone_margin_m: number };
+  metro: { segments: MetroSegment[]; stations: { name: string; lat: number; lng: number }[] };
+  towers: TallBuilding[];
+}
+
 export interface SystemEvent {
   id: number;
   event_type: string;
@@ -176,6 +187,155 @@ export interface RoutePlanResponse {
   risk_level: string;
   risk_factors: RouteFactor[];
   route_waypoints: [number, number][];
+  routing?: RouteSearchStats | null;
+  formula_battery_pct?: number;
+  ml?: MLPrediction | null;
+}
+
+/** A* corridor search: what it avoided and how much work it did. */
+export interface RouteSearchStats {
+  algorithm: string;
+  found: boolean;
+  path_km: number;
+  straight_line_km: number;
+  detour_km: number;
+  zones_avoided: string[];
+  red_zones_considered: number;
+  hazards_considered: number;
+  towers_considered: number;
+  towers_exempt_at_hubs: number;
+  towers_on_straight_line: number;
+  towers_on_route: number;
+  tallest_tower_avoided_m: number | null;
+  metro_segments_considered: number;
+  metro_crossings: number;
+  metro_crossings_straight_line: number;
+  metro_km_on_route: number;
+  metro_km_straight_line: number;
+  grid_cells: number;
+  nodes_expanded: number;
+  compute_ms: number;
+}
+
+// ---------------------------------------------------------------- AI/ML Risk Engine
+export interface MLDriver {
+  feature: string;
+  label: string;
+  value: number;
+  display: string;
+  battery_delta_pct: number;
+  risk_delta_pts: number;
+}
+
+export interface MLPrediction {
+  model_version: string;
+  inputs: Record<string, number>;
+  battery_pct: number;
+  battery_p90_pct: number;
+  formula_battery_pct: number;
+  disruption_probability: number;
+  risk_score: number;
+  risk_level: string;
+  risk_drivers: MLDriver[];
+  battery_drivers: MLDriver[];
+  context?: {
+    route_bearing_deg: number;
+    weather_live: boolean;
+    weather_condition?: string | null;
+    bird_hotspots_near_route: string[];
+    in_flight_drones_near_route: number;
+  };
+  battery_pct_this_drone?: number;
+  battery_p90_pct_this_drone?: number;
+  dispatch_basis?: 'ML_P90' | 'FORMULA';
+  error?: string;
+}
+
+export interface MLFeatureSpec {
+  name: string;
+  label: string;
+  unit: string;
+  min: number;
+  max: number;
+  reference: number | null;
+}
+
+export interface MLImportance { feature: string; label: string; importance: number }
+
+export interface MLModelCard {
+  version: string;
+  trained_at: string;
+  train_seconds: number;
+  samples: { total: number; train: number; test: number };
+  dataset: string;
+  features: MLFeatureSpec[];
+  battery_model: {
+    algorithm: string; target: string; r2: number; mae_pct: number;
+    formula_mae_pct: number; formula_r2: number;
+    underestimate_rate_pct: number; formula_underestimate_rate_pct: number;
+    p90_underestimate_rate_pct: number; p90_coverage_pct: number; p90_algorithm: string;
+    feature_importance: MLImportance[];
+  };
+  risk_model: {
+    algorithm: string; target: string; roc_auc: number; brier: number; base_rate_pct: number;
+    feature_importance: MLImportance[];
+  };
+  real_validation?: MLRealValidation;
+}
+
+/** Same battery pipeline, re-trained and cross-validated on real CMU delivery-drone flights. */
+export interface MLRealValidation {
+  dataset: string;
+  flights: number;
+  protocol: string;
+  target: string;
+  energy_pct_range: [number, number];
+  energy_pct_mean: number;
+  distance_km_range: [number, number];
+  ml: { r2: number; mae_pct: number };
+  linear: { r2: number; mae_pct: number };
+  distance_rule: { r2: number; mae_pct: number; note: string };
+  underbudget_pct: { ml_p90: number; formula_x1_2: number; distance_rule: number };
+  p90_mean_margin_pct: number;
+  formula_mean_margin_pct: number;
+  feature_importance: MLImportance[];
+}
+
+export interface WeatherSourceReading {
+  name: string;
+  url: string;
+  ok: boolean;
+  values: Record<string, number | string>;
+  chars_read: number;
+  latency_ms?: number | null;
+}
+
+export interface LiveWeather {
+  live: boolean;
+  mode: 'LIVE_WEB' | 'OFFLINE_BASELINE';
+  observed_at: string;
+  fused: {
+    temperature_c: number; wind_speed_kmh: number; wind_dir_deg: number; gust_kmh: number;
+    visibility_km: number; humidity_pct: number; condition: string | null;
+  };
+  fusion_rule: string;
+  sources: WeatherSourceReading[];
+  sources_ok: number;
+  fetch_ms: number | null;
+}
+
+export interface MLLiveContext {
+  weather: LiveWeather;
+  route: { origin: string; destination: string; origin_depot_id: number; destination_depot_id: number; distance_km: number; drone_code: string };
+  features: Record<string, number>;
+  context: NonNullable<MLPrediction['context']>;
+  prediction: MLPrediction;
+}
+
+export interface MLRouteBoardRow {
+  origin: string; destination: string; origin_depot_id: number; destination_depot_id: number;
+  distance_km: number; battery_pct: number; battery_p90_pct: number; formula_battery_pct: number;
+  risk_score: number; risk_level: string; top_driver: string | null; wind_rel_angle_deg: number;
 }
 
 export interface AnalyticsSummary {
@@ -240,6 +400,16 @@ export interface TinyFishQueryResponse {
   answer: string;
   category: string;
   citations: string[];
+  sources?: TinyFishSource[];
   is_live_tinyfish: boolean;
+  error?: string | null;
   status: string;
+}
+
+export interface TinyFishSource {
+  title: string;
+  url: string;
+  site_name: string;
+  date?: string | null;
+  verified_gov: boolean;
 }

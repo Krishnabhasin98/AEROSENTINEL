@@ -2,7 +2,7 @@ import React from 'react';
 import {
   LayoutDashboard, Radio, ShieldCheck, Plane, Building2,
   Layers, Navigation, BatteryCharging, BarChart3, Sliders,
-  Compass, Activity
+  Compass, Activity, Network, BrainCircuit
 } from 'lucide-react';
 import { useAppStore, NavigationTab } from '../../stores/useAppStore';
 
@@ -50,6 +50,18 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Swarm Management',
     icon: Layers,
     badge: (store) => store.swarms.length
+  },
+  {
+    id: 'swarmlab',
+    label: 'Swarm Traffic Lab',
+    icon: Network,
+    badge: () => '10K'
+  },
+  {
+    id: 'mlengine',
+    label: 'AI/ML Risk Engine',
+    icon: BrainCircuit,
+    badge: () => 'ML'
   },
   {
     id: 'missions',
