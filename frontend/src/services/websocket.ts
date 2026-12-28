@@ -3,7 +3,9 @@ type ConnectionStatusHandler = (connected: boolean) => void;
 
 class TelemetryWebSocketClient {
   private socket: WebSocket | null = null;
-  private url: string = (import.meta.env.VITE_WS_URL as string | undefined) ?? 'ws://127.0.0.1:8000/ws/telemetry';
+  private url: string | null =
+    (import.meta.env.VITE_WS_URL as string | undefined) ??
+    (import.meta.env.PROD ? null : 'ws://127.0.0.1:8000/ws/telemetry');
   private reconnectIntervalMs: number = 3000;
   private isExplicitlyClosed: boolean = false;
   private handlers: Set<TelemetryHandler> = new Set();
@@ -16,6 +18,10 @@ class TelemetryWebSocketClient {
   }
 
   private _initSocket() {
+    if (!this.url) {
+      this._notifyStatus(false);
+      return;
+    }
     if (this.socket && (this.socket.readyState === WebSocket.OPEN || this.socket.readyState === WebSocket.CONNECTING)) {
       return;
     }

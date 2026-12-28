@@ -6,7 +6,7 @@ class Settings(BaseSettings):
     PROJECT_TITLE: str = "AEROSENTINEL — AI-Powered Autonomous Drone Depot & Predictive Airspace Intelligence System"
     VERSION: str = "1.0.0"
     API_V1_STR: str = "/api"
-    DATABASE_URL: str = "sqlite:///./aerosentinel.db"
+    DATABASE_URL: str = "sqlite:////tmp/aerosentinel.db" if os.environ.get("VERCEL") else "sqlite:///./aerosentinel.db"
     
     # Allowed CORS Origins
     CORS_ORIGINS: list = [

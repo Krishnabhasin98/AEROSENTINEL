@@ -25,23 +25,30 @@ async def lifespan(app: FastAPI):
     finally:
         db.close()
     
-    # Warm the ML models and the TinyFish live-weather cache in the background
     import asyncio
-    from app.ml import model as ml_model
-    from app.services.tinyfish_service import tinyfish_service
-    asyncio.get_running_loop().run_in_executor(None, ml_model.model_card)
-    asyncio.create_task(tinyfish_service.get_live_weather())
+    import os
+    is_serverless = bool(os.environ.get("VERCEL"))
 
-    # Auto-start telemetry simulator loop
-    await simulator.start()
-    logger.info("AeroSentinel Telemetry Engine active and ready.")
+    if not is_serverless:
+        # Warm the ML models and the live-weather cache in the background
+        from app.ml import model as ml_model
+        from app.services.tinyfish_service import tinyfish_service
+        asyncio.get_running_loop().run_in_executor(None, ml_model.model_card)
+        asyncio.create_task(tinyfish_service.get_live_weather())
+
+        # Auto-start telemetry simulator loop
+        await simulator.start()
+        logger.info("AeroSentinel Telemetry Engine active and ready.")
+    else:
+        logger.info("AeroSentinel running in serverless mode (background simulator disabled).")
     
     yield
 
-    # Shutdown: gracefully terminate simulation loop and WebSocket connections
-    logger.info("Shutting down AeroSentinel telemetry background services...")
-    await simulator.stop()
-    logger.info("AeroSentinel shutdown complete.")
+    if not is_serverless:
+        # Shutdown: gracefully terminate simulation loop and WebSocket connections
+        logger.info("Shutting down AeroSentinel telemetry background services...")
+        await simulator.stop()
+        logger.info("AeroSentinel shutdown complete.")
 
 app = FastAPI(
     title=settings.PROJECT_TITLE,
