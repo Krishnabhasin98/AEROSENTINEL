@@ -160,7 +160,7 @@ class TinyFishAgentService:
             "values": a["values"],
             "chars_read": sum(len(o.get("raw_metar", "")) for o in a["airports"]),
             "latency_ms": None,
-            "via": "TinyFish Agent",
+            "via": "Web Agent",
             "steps": a.get("steps"),
             "age_min": round((time.time() - a["at"]) / 60, 1),
         }
@@ -168,7 +168,7 @@ class TinyFishAgentService:
     # ------------------------------------------------------------------ Agent API
     async def start_airport_agent(self, force: bool = False) -> Dict[str, Any]:
         if not self.live:
-            return {"error": "No TinyFish API key configured on the server."}
+            return {"error": "No Web Intelligence API key configured on the server."}
         if self.run and self.run["status"] in ("PENDING", "RUNNING"):
             return self.public_run()
         if not force and self.run and self.run.get("finished_at") and time.time() - self.run["finished_at"] < AGENT_MIN_INTERVAL_S \
@@ -186,11 +186,11 @@ class TinyFishAgentService:
                 r = await c.post(f"{self.agent_url}/automation/run-async", headers=self._headers(), json=body)
             data = r.json()
         except (httpx.HTTPError, ValueError):
-            return "TinyFish Agent unreachable."
+            return "Autonomous Web Agent unreachable."
         if r.status_code != 200 or not data.get("run_id"):
             msg = (data.get("error") or {}).get("message") if isinstance(data.get("error"), dict) else None
             logger.warning("Agent start failed: HTTP %s", r.status_code)
-            return msg or f"TinyFish Agent returned HTTP {r.status_code}"
+            return msg or f"Autonomous Web Agent returned HTTP {r.status_code}"
         prev_steps = (self.run or {}).get("total_steps", 0) if attempt > 1 else 0
         self.run = {"run_id": data["run_id"], "status": "PENDING", "started_at": (self.run or {}).get("started_at", time.time()) if attempt > 1 else time.time(),
                     "finished_at": None, "streaming_url": None, "steps": [], "num_of_steps": None, "result": None,
@@ -286,7 +286,7 @@ class TinyFishAgentService:
     # ------------------------------------------------------------------ Browser API
     async def capture_evidence(self, force: bool = False) -> Dict[str, Any]:
         if not self.live:
-            return {"error": "No TinyFish API key configured on the server."}
+            return {"error": "No Web Intelligence API key configured on the server."}
         async with self._evidence_lock:
             if not force and self.evidence and time.time() - self.evidence["at"] < BROWSER_MIN_INTERVAL_S:
                 return self.public_evidence()
@@ -299,10 +299,10 @@ class TinyFishAgentService:
                 async with httpx.AsyncClient(timeout=90) as c:
                     r = await c.post(self.browser_url, headers=self._headers(), json={"timeout_seconds": 90})
                 if r.status_code != 201:
-                    return {"error": f"TinyFish Browser returned HTTP {r.status_code}"}
+                    return {"error": f"Cloud Browser returned HTTP {r.status_code}"}
                 s = r.json()
             except (httpx.HTTPError, ValueError):
-                return {"error": "TinyFish Browser unreachable."}
+                return {"error": "Cloud Browser unreachable."}
             sid = s["session_id"]
             try:
                 async with async_playwright() as p:

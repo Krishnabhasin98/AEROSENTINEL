@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field
 from app.services.tinyfish_service import tinyfish_service
 from app.services.tinyfish_agent_service import tinyfish_agent_service
 
-router = APIRouter(prefix="/tinyfish", tags=["TinyFish Intelligence"])
+router = APIRouter(prefix="/tinyfish", tags=["Web Intelligence"])
 
 LOCAL_CLIENTS = {"127.0.0.1", "::1", "localhost"}
 
@@ -26,7 +26,7 @@ async def get_tinyfish_status():
     """TinyFish readiness. Never returns any part of the API key."""
     return {
         "status": "ONLINE",
-        "service": "TinyFish.ai Airspace & Regulatory Intelligence Engine",
+        "service": "AeroSentinel Airspace & Regulatory Web Intelligence Engine",
         "has_live_key": tinyfish_service.live,
         "api_key_masked": "CONFIGURED (server-side)" if tinyfish_service.live else "NOT_SET",
         "mode": _mode(),
@@ -45,7 +45,7 @@ async def set_api_key(req: UpdateKeyRequest, request: Request):
     tinyfish_service.set_api_key(req.api_key)
     return {
         "status": "SUCCESS",
-        "message": "TinyFish API key updated for this session. Store it in backend/.env to persist.",
+        "message": "Web Intelligence API key updated for this session. Store it in backend/.env to persist.",
         "has_live_key": tinyfish_service.live,
         "mode": _mode(),
     }
@@ -65,7 +65,7 @@ async def get_dgca_rules():
     return {
         "count": len(rules),
         "live_count": sum(1 for r in rules if r.get("is_live")),
-        "source": "DGCA DigitalSky & TinyFish Search",
+        "source": "DGCA DigitalSky & Live Web Search",
         "rules": rules,
     }
 

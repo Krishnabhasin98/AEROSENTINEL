@@ -9,7 +9,7 @@
 Developed for hackathon demonstration, AeroSentinel provides a responsive light-themed aviation UI, dynamic OpenStreetMap integration, a deterministic energy and obstacle risk engine, and an autonomous Python FastAPI simulation backend, augmented with real-time web intelligence.
 
 **🌐 Live frontend (Vercel):** [aerosentinel-green.vercel.app](https://aerosentinel-green.vercel.app/)
-> The Vercel deployment hosts the frontend only. Live features (ML predictions, TinyFish Search / Fetch / Agent / Browser, telemetry) need the FastAPI backend running locally; see the walkthrough video for the full system in action.
+> The Vercel deployment hosts the frontend only. Live features (ML predictions, live web Search / Fetch / Agent / Browser, telemetry) need the FastAPI backend running locally; see the narrated 1-minute demo video for the full system in action.
 
 **Pitch deck (final, Kritical Hacks 2026):** [presentation/CodeArceus_KrishnaBhasin.pdf](presentation/CodeArceus_KrishnaBhasin.pdf)
 
@@ -23,7 +23,7 @@ High-resolution screenshots captured across all 10 core operational sections are
 | :--- | :--- | :--- |
 | **01. Overview Command Deck** | [`01_overview_command_dashboard.png`](./visuals/01_overview_command_dashboard.png) | 6 live KPI cards, interactive Delhi NCR map, layer toggles |
 | **02. Live Telemetry Stream** | [`02_realtime_telemetry_stream.png`](./visuals/02_realtime_telemetry_stream.png) | Kinematic flight coordinates, altitude, heading, speeds, sim deck |
-| **03. Airspace Intelligence** | [`03_delhi_airspace_hazard_matrix.png`](./visuals/03_delhi_airspace_hazard_matrix.png) | Obstacle registry, avian hotspots, DGCA red zones, TinyFish |
+| **03. Airspace Intelligence** | [`03_delhi_airspace_hazard_matrix.png`](./visuals/03_delhi_airspace_hazard_matrix.png) | Obstacle registry, avian hotspots, DGCA red zones, Airspace AI |
 | **04. Fleet Management** | [`04_autonomous_drone_fleet.png`](./visuals/04_autonomous_drone_fleet.png) | 8 UAVs, payload specs, battery health, maintenance logs |
 | **05. Depots & Docking Bays** | [`05_depots_docking_bays.png`](./visuals/05_depots_docking_bays.png) | 4 Delhi hubs, 16 automated bays with conflict-safe docking |
 | **06. Cooperative Swarms** | [`06_cooperative_swarms.png`](./visuals/06_cooperative_swarms.png) | AIRSWARM ALPHA & BRAVO survey sweeps and blip logging |
@@ -31,7 +31,7 @@ High-resolution screenshots captured across all 10 core operational sections are
 | **08. Battery & Charging Grid** | [`08_battery_charging_grid.png`](./visuals/08_battery_charging_grid.png) | SoC meters, DC Fast Charging stations, battery diagnostics |
 | **09. Operations Analytics** | [`09_operations_analytics.png`](./visuals/09_operations_analytics.png) | Flight hours trends, depot utilization, energy analytics |
 | **10. Simulation Controls** | [`10_simulation_system_settings.png`](./visuals/10_simulation_system_settings.png) | Tick rate tuning, safety margin adjustment, clean re-seeding |
-| **🎬 Full Demonstration Video** | [`AeroSentinel_Demonstration_With_Explanation.mp4`](./visuals/AeroSentinel_Demonstration_With_Explanation.mp4) | Complete 1m 35s narrated video walkthrough with ambient tech audio |
+| **🎬 1-Minute Live Demo Video** | [`AeroSentinel_1Min_Live_Demo_Narrated.mp4`](./visuals/AeroSentinel_1Min_Live_Demo_Narrated.mp4) | Crisp 1-minute narrated live walkthrough of AeroSentinel for judges |
 
 ---
 
@@ -71,20 +71,20 @@ High-resolution screenshots captured across all 10 core operational sections are
 
 - **Zero Cloud / Paid APIs**: Runs 100% locally with zero paid map keys, no external model weights, and no Docker/Kubernetes requirements.
 
-## 3. Tinyfish Integration: Regulatory & Environmental Intelligence
+## 3. Live Web Intelligence: Regulatory & Environmental Intelligence
 
-To ensure real-world operational compliance and safety, AeroSentinel leverages **Tinyfish integration** for dynamic, web-based airspace intelligence:
+To ensure real-world operational compliance and safety, AeroSentinel leverages **Airspace AI live web intelligence** for dynamic, web-based airspace data:
 
-**All four TinyFish products are used:**
+**Four web intelligence modules power the pipeline:**
 
-| TinyFish product | What AeroSentinel does with it | Where |
+| Module | What AeroSentinel does with it | Where |
 |---|---|---|
 | **Search** | DGCA rules (gov.in domains only), 48 h weather news, 30-day no-fly news, operator Q&A | `/api/tinyfish/dgca-rules`, `/weather-advisories`, `/traffic-analysis`, `/query` |
 | **Fetch** | Reads 3 Delhi weather sites in one call; median fusion, worst-case visibility, feeds the ML | `/api/ml/live-context` |
 | **Agent** | A goal-driven web agent opens aviationweather.gov, types `VIDP,VIDD`, turns on decoded output and returns the official **IGI + Safdarjung METAR** as structured JSON (`output_schema`). We re-parse its raw METAR with our own parser (no blind trust), and the result becomes a **4th weather source for the ML** for 1 hour. Live view of the agent's browser is embedded in the UI; one automatic retry if it returns nothing. About 35 s and 7 steps (about $0.10) per run, at most one run per 5 min. | `POST/GET /api/tinyfish/agent/airport-weather`, ML page |
-| **Browser** | Our own Playwright script connects over CDP to a TinyFish cloud Chrome, opens the official METAR page, saves a screenshot + raw text as **pre-flight evidence**, deletes the session, and **cross-checks** the agent's reports (`IDENTICAL` / `NEWER_REPORT_CONSISTENT` / `MISMATCH`). About 17 s of browser time per capture. | `POST/GET /api/tinyfish/browser/metar-evidence`, ML page |
+| **Browser** | Our own Playwright script connects over CDP to a cloud Chrome session, opens the official METAR page, saves a screenshot + raw text as **pre-flight evidence**, deletes the session, and **cross-checks** the agent's reports (`IDENTICAL` / `NEWER_REPORT_CONSISTENT` / `MISMATCH`). About 17 s of browser time per capture. | `POST/GET /api/tinyfish/browser/metar-evidence`, ML page |
 
-- **DGCA Flight Rule Fetching:** Tinyfish autonomously scrapes and parses the latest Notices to Airmen (NOTAMs) and temporary flight restrictions (TFRs) directly from official aviation web portals, ensuring the routing engine always references the most current regulatory landscape.
+- **DGCA Flight Rule Fetching:** Autonomously fetches and parses the latest Notices to Airmen (NOTAMs) and temporary flight restrictions (TFRs) directly from official aviation web portals, ensuring the routing engine always references the most current regulatory landscape.
 
 - **Automated Data Validation Pipeline:**
   - _Source Checking:_ Restricts incoming regulatory data strictly to verified government domains (`.gov.in`) and official meteorological endpoints.
@@ -190,7 +190,7 @@ AeroSentinel is designed with a scalable, multi-tiered commercialization approac
 
 - **White-Label Customization**: Charging premium enterprise fees to re-skin, customize, and securely deploy the dashboard on private servers for sensitive operations. Targeting defense contractors, medical supply logistics.
 
-- **Pay-Per-Route Compute**: Micro-transactions for utilizing the advanced route feasibility engine, which factors in live Tinyfish weather and DGCA validation for high-stakes payload delivery. Targeting independent commercial drone operators.
+- **Pay-Per-Route Compute**: Micro-transactions for utilizing the advanced route feasibility engine, which factors in live web weather and DGCA validation for high-stakes payload delivery. Targeting independent commercial drone operators.
 
 ## 6. Quick Start & Demonstration Guide
 
@@ -288,9 +288,9 @@ For convenience during hackathon judging, preconfigured scripts are provided in 
 
 - **Simulated Kinematics**: All GPS telemetry, altitudes, and speeds are generated by an asynchronous Python loop advancing drones along geographic waypoints. They demonstrate operational workflows and do not claim to interface with physical hardware in this prototype.
 
-- **Predictive Risk & Battery Model**: Energy consumption and risk calculations utilize deterministic baseline heuristics based on great-circle distances, standard cruise parameters, and proximity buffers, further refined by Tinyfish weather inputs.
+- **Predictive Risk & Battery Model**: Energy consumption and risk calculations utilize deterministic baseline heuristics based on great-circle distances, standard cruise parameters, and proximity buffers, further refined by live web weather inputs.
 
-- **Airspace Regulation**: The configured hubs (Connaught Place, Dwarka, Gurugram, Noida) and geofenced corridors represent configurable operational models for demonstration purposes. While Tinyfish fetches live rules, the prototype does not imply official DGCA commercial flight clearance.
+- **Airspace Regulation**: The configured hubs (Connaught Place, Dwarka, Gurugram, Noida) and geofenced corridors represent configurable operational models for demonstration purposes. While live web rules are fetched automatically, the prototype does not imply official DGCA commercial flight clearance.
 
 ---
 

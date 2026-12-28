@@ -1,7 +1,7 @@
 # 🎬 Full Demonstration Video
 
-Place the AEROSENTINEL project demonstration video in this folder.
+The latest 1-minute narrated live demonstration video for **AeroSentinel** is located at:
 
-**Video filename:** `UAV MANAGEMENT AND DRONE DEPOT.mp4`
+**[`visuals/AeroSentinel_1Min_Live_Demo_Narrated.mp4`](../visuals/AeroSentinel_1Min_Live_Demo_Narrated.mp4)**
 
-This folder is intended to hold the complete project walkthrough for hackathon reviewers.
+Includes live walkthrough of the Overview Command Deck, Airspace AI, A* Corridor Routing, AI/ML Risk Engine, 10,000-Drone Swarm Traffic Lab, and Automated Depots & Docking Bays.

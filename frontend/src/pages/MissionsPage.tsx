@@ -364,7 +364,7 @@ export const MissionsPage: React.FC = () => {
                     <span className="text-xs font-bold text-navy">Gradient-boosted battery & risk prediction</span>
                   </div>
                   <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${routePlan.ml.context?.weather_live ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-amber-50 border-amber-200 text-amber-700'}`}>
-                    {routePlan.ml.context?.weather_live ? `● Live TinyFish weather · ${routePlan.ml.context?.weather_condition ?? ''}` : 'Baseline weather (TinyFish offline)'}
+                    {routePlan.ml.context?.weather_live ? `● Live web weather · ${routePlan.ml.context?.weather_condition ?? ''}` : 'Baseline weather (live feed offline)'}
                   </span>
                 </div>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs font-mono">

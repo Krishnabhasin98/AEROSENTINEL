@@ -290,7 +290,7 @@ class TinyFishService:
 
     async def _request(self, method: str, url: str, **kwargs) -> Any:
         if not self.live:
-            raise TinyFishError("No TinyFish API key configured")
+            raise TinyFishError("No Web Intelligence API key configured")
         headers = {"X-API-Key": self.api_key, "Accept": "application/json"}
         timeout = kwargs.pop("timeout", None) or self.timeout
         try:
@@ -298,7 +298,7 @@ class TinyFishService:
                 resp = await client.request(method, url, headers=headers, **kwargs)
         except httpx.HTTPError as e:
             self._record_error(f"network error: {type(e).__name__}")
-            raise TinyFishError("TinyFish unreachable") from None
+            raise TinyFishError("Web Intelligence service unreachable") from None
         if resp.status_code != 200:
             code: Any = resp.status_code
             try:
@@ -306,7 +306,7 @@ class TinyFishService:
             except Exception:
                 pass
             self._record_error(f"HTTP {resp.status_code} ({code})")
-            raise TinyFishError(f"TinyFish returned HTTP {resp.status_code}")
+            raise TinyFishError(f"Web Intelligence service returned HTTP {resp.status_code}")
         self.stats["live_calls"] += 1
         self.stats["last_success_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
         self.stats["last_error"] = None
@@ -426,7 +426,7 @@ class TinyFishService:
             "observed_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
             "fused": fused,
             "fusion_rule": "Median of sources for wind / temperature / humidity; worst-case (minimum) visibility"
-                           + ("; includes the official IGI + Safdarjung airport METAR read by the TinyFish Agent" if airport else ""),
+                           + ("; includes the official IGI + Safdarjung airport METAR read by the Web Agent" if airport else ""),
             "sources": sources,
             "sources_ok": len(ok),
             "fetch_ms": fetch_ms,
@@ -459,7 +459,7 @@ class TinyFishService:
                         "category": "DGCA_LIVE",
                         "status": "ACTIVE",
                         "summary": item.get("snippet", ""),
-                        "effective_date": item.get("date") or "Live (TinyFish)",
+                        "effective_date": item.get("date") or "Live Web",
                         "source": item.get("url", ""),
                         "max_altitude_m": 120,
                         "impact_level": "HIGH",
@@ -575,7 +575,7 @@ class TinyFishService:
                     findings = "\n".join(
                         f"• {r.get('title', '').strip()}: {r.get('snippet', '').strip()}" for r in results[:3]
                     )
-                    answer = f"{baseline}\n\nLive web findings (TinyFish):\n{findings}"
+                    answer = f"{baseline}\n\nLive web findings:\n{findings}"
 
                     if deep:
                         top = results[0].get("url")

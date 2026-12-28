@@ -253,7 +253,7 @@ export const MLEnginePage: React.FC = () => {
   const pred = live?.prediction;
 
   const pipeline = useMemo(() => ([
-    { icon: Globe2, title: 'TinyFish Fetch + Agent', sub: 'Fetch reads 3 Delhi weather sites; the Agent adds the official airport METAR', value: wx ? `${wx.sources_ok}/${Math.max(wx.sources.length, 3)} sources live` : 'reading…', tone: 'bg-sky-500' },
+    { icon: Globe2, title: 'Live Web Fetch + Agent', sub: 'Fetch reads 3 Delhi weather sites; the Web Agent adds the official airport METAR', value: wx ? `${wx.sources_ok}/${Math.max(wx.sources.length, 3)} sources live` : 'reading…', tone: 'bg-sky-500' },
     { icon: Sparkles, title: 'Feature builder', sub: 'Weather + route bearing + birds + hazards + traffic + battery', value: '12 features', tone: 'bg-violet-500' },
     { icon: BrainCircuit, title: 'BatteryNet + RiskNet', sub: 'Gradient-boosted trees, trained on 60,000 flights', value: card ? `R² ${card.battery_model.r2} · AUC ${card.risk_model.roc_auc}` : '…', tone: 'bg-teal-600' },
     { icon: ShieldCheck, title: 'Dispatch decision', sub: 'Stricter of DGCA rule engine and ML — ML can never relax a hard rule', value: pred ? `${pred.risk_level} · ${pred.battery_p90_pct}% budget` : '…', tone: 'bg-emerald-600' },
@@ -271,7 +271,7 @@ export const MLEnginePage: React.FC = () => {
             <h2 className="text-2xl font-bold mt-1">Predictive battery & flight-risk intelligence</h2>
             <p className="text-sm text-slate-300 mt-1 max-w-3xl">
               Two trained machine-learning models predict how much battery a flight will really use and how likely it is to be disrupted —
-              fed with <span className="text-white font-semibold">live web weather that the TinyFish agent reads right now</span>.
+              fed with <span className="text-white font-semibold">live web weather read from official sources right now</span>.
             </p>
           </div>
           <div className="flex flex-wrap gap-2 text-[10px] font-semibold">
@@ -299,8 +299,8 @@ export const MLEnginePage: React.FC = () => {
         <div className="xl:col-span-2 p-5 rounded-2xl bg-white border border-aeroborder shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-bold text-navy flex items-center gap-2"><Globe2 className="w-4 h-4 text-sky-600" /> TinyFish live web feed</h3>
-              <p className="text-[11px] text-slate-500">TinyFish Fetch opens 3 weather websites, reads them, and we parse + fuse the numbers.</p>
+              <h3 className="text-sm font-bold text-navy flex items-center gap-2"><Globe2 className="w-4 h-4 text-sky-600" /> Live web weather feed</h3>
+              <p className="text-[11px] text-slate-500">Automated web fetch opens 3 weather websites, reads them, and we parse + fuse the numbers.</p>
             </div>
             <button onClick={loadLive} disabled={loadingLive} className="p-2 rounded-lg border border-aeroborder hover:bg-slate-50 disabled:opacity-50" title="Re-read">
               <RefreshCw className={`w-4 h-4 text-navy ${loadingLive ? 'animate-spin' : ''}`} />
@@ -310,13 +310,13 @@ export const MLEnginePage: React.FC = () => {
           {loadingLive && !wx ? (
             <div className="py-10 text-center text-xs text-slate-500">
               <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-tealaccent" />
-              TinyFish agent is reading wttr.in, Open-Meteo and timeanddate.com…
+              Reading live weather from wttr.in, Open-Meteo and timeanddate.com…
             </div>
           ) : wx ? (
             <>
               <div className="space-y-2">
                 {wx.sources.length === 0 && (
-                  <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">TinyFish offline — using the baseline Delhi profile.</p>
+                  <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">Live weather feed offline — using the baseline Delhi profile.</p>
                 )}
                 {wx.sources.map((s) => (
                   <div key={s.name} className={`p-2.5 rounded-xl border ${s.via ? 'border-sky-300 bg-sky-50/70' : 'border-slate-200 bg-slate-50/60'}`}>
@@ -446,7 +446,7 @@ export const MLEnginePage: React.FC = () => {
           <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
             <div>
               <h3 className="text-sm font-bold text-navy flex items-center gap-2"><Sparkles className="w-4 h-4 text-violet-600" /> What-if lab — move any condition, the model re-predicts instantly</h3>
-              <p className="text-[11px] text-slate-500">Starts from the live TinyFish reading. Try a Delhi scenario:</p>
+              <p className="text-[11px] text-slate-500">Starts from the live web weather reading. Try a Delhi scenario:</p>
             </div>
             <div className="flex flex-wrap gap-1.5">
               <button onClick={() => applyPreset('live')} className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold border ${preset === 'live' ? 'bg-navy text-white border-navy' : 'border-aeroborder hover:bg-slate-50'}`}>Live now</button>

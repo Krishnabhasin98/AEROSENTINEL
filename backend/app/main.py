@@ -81,6 +81,6 @@ app.include_router(airspace.router, prefix=settings.API_V1_STR, tags=["Airspace 
 app.include_router(simulation.router, prefix=settings.API_V1_STR, tags=["Simulation"])
 app.include_router(analytics.router, prefix=settings.API_V1_STR, tags=["Analytics"])
 app.include_router(events.router, prefix=settings.API_V1_STR, tags=["System Events"])
-app.include_router(tinyfish.router, prefix=settings.API_V1_STR, tags=["TinyFish Intelligence"])
+app.include_router(tinyfish.router, prefix=settings.API_V1_STR, tags=["Web Intelligence"])
 app.include_router(ml.router, prefix=settings.API_V1_STR, tags=["AI/ML Risk Engine"])
 app.include_router(ws.router, tags=["WebSockets"])

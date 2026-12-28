@@ -41,7 +41,7 @@ def test_agent_output_is_reparsed_and_wrong_numbers_are_overridden():
     assert ap[0]["visibility_m"] == 2700 and ap[0]["agent_fields_consistent"] is False
     assert ap[1]["agent_fields_consistent"] is True
     src = svc.weather_source()
-    assert src["via"] == "TinyFish Agent" and src["values"]["visibility_km"] == 2.7
+    assert src["via"] == "Web Agent" and src["values"]["visibility_km"] == 2.7
 
 
 def test_browser_cross_check_and_staleness():

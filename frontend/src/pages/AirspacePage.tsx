@@ -99,7 +99,7 @@ export const AirspacePage: React.FC = () => {
               className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-cyan-600 to-sky-700 hover:from-cyan-700 hover:to-sky-800 text-white text-xs font-semibold flex items-center gap-1.5 transition-all shadow-xs border border-cyan-400/30"
             >
               <Sparkles className="w-3.5 h-3.5 text-cyan-200 animate-pulse" />
-              TinyFish DGCA & Met Feed
+              DGCA & Met Live Feed
             </button>
             <button
               onClick={() => setIsModalOpen(true)}

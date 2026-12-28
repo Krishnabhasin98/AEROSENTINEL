@@ -40,7 +40,7 @@ export const TinyFishIntelligenceModal: React.FC<TinyFishIntelligenceModalProps>
   }[]>([
     {
       sender: 'tinyfish',
-      text: 'Greetings Commander! I am the TinyFish Airspace Agent. Ask me anything about DGCA DigitalSky 2024 compliance, Delhi NCR weather warnings, or drone traffic restrictions.',
+      text: 'Greetings Commander! I am the AeroSentinel Airspace Agent. Ask me anything about DGCA DigitalSky 2024 compliance, Delhi NCR weather warnings, or drone traffic restrictions.',
       citations: ['DGCA DigitalSky Engine', 'IMD NCR Weather Radar']
     }
   ]);
@@ -85,7 +85,7 @@ export const TinyFishIntelligenceModal: React.FC<TinyFishIntelligenceModalProps>
       await fetchTinyFishData();
       setTimeout(() => setKeySuccess(null), 4000);
     } catch (err: any) {
-      alert(err.message || 'Failed to update TinyFish API Key');
+      alert(err.message || 'Failed to update Web Intelligence API Key');
     } finally {
       setKeySaving(false);
     }
@@ -130,7 +130,7 @@ export const TinyFishIntelligenceModal: React.FC<TinyFishIntelligenceModalProps>
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="TinyFish.ai — Autonomous Airspace & Regulatory Intelligence"
+      title="AeroSentinel — Autonomous Airspace & Regulatory Intelligence"
       maxWidth="2xl"
     >
       <div className="space-y-4">
@@ -142,7 +142,7 @@ export const TinyFishIntelligenceModal: React.FC<TinyFishIntelligenceModalProps>
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-bold text-sm tracking-wide text-white">TINYFISH AIRSPACE SENTINEL</span>
+                <span className="font-bold text-sm tracking-wide text-white">AIRSPACE WEB SENTINEL</span>
                 <span className="px-2 py-0.5 text-[10px] font-mono rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-400/40">
                   {status?.mode || 'VERIFIED_FEED'}
                 </span>
@@ -160,7 +160,7 @@ export const TinyFishIntelligenceModal: React.FC<TinyFishIntelligenceModalProps>
                   ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40 hover:bg-emerald-500/30'
                   : 'bg-amber-500/20 text-amber-300 border-amber-400/40 hover:bg-amber-500/30'
               }`}
-              title="Configure your TinyFish API Key"
+              title="Configure Web Intelligence API Key"
             >
               <Key className="w-3.5 h-3.5" />
               <span>{status?.has_live_key ? 'Key: Active' : 'Enter API Key'}</span>
@@ -185,21 +185,21 @@ export const TinyFishIntelligenceModal: React.FC<TinyFishIntelligenceModalProps>
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-cyan-300 flex items-center gap-1.5">
-                <Key className="w-3.5 h-3.5" /> TinyFish.ai API Key Setup
+                <Key className="w-3.5 h-3.5" /> Web Intelligence API Key Setup
               </span>
               <span className="text-[10px] text-slate-400">
                 Key status: <strong className="text-white">{status?.api_key_masked || 'None'}</strong>
               </span>
             </div>
             <p className="text-[11px] text-slate-300 leading-relaxed">
-              Paste your TinyFish API key below or save it in <code className="text-cyan-300 bg-black/40 px-1 py-0.5 rounded">backend/.env</code> as <code className="text-cyan-300 bg-black/40 px-1 py-0.5 rounded">TINYFISH_API_KEY</code>.
+              Paste your Web Intelligence API key below or configure it in <code className="text-cyan-300 bg-black/40 px-1 py-0.5 rounded">backend/.env</code>.
             </p>
             <div className="flex gap-2">
               <input
                 type="password"
                 value={apiKeyInput}
                 onChange={(e) => setApiKeyInput(e.target.value)}
-                placeholder="Paste your tinyfish_... api key here"
+                placeholder="Paste your API key here"
                 className="flex-1 px-3 py-1.5 bg-black/50 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:ring-1 focus:ring-cyan-400 font-mono"
               />
               <button
@@ -276,7 +276,7 @@ export const TinyFishIntelligenceModal: React.FC<TinyFishIntelligenceModalProps>
             }`}
           >
             <Bot className="w-4 h-4 text-cyan-600" />
-            Ask TinyFish Agent
+            Ask Airspace Agent
           </button>
         </div>
 
@@ -284,7 +284,7 @@ export const TinyFishIntelligenceModal: React.FC<TinyFishIntelligenceModalProps>
         {loading ? (
           <div className="py-12 flex flex-col items-center justify-center text-slate-400 gap-2">
             <RefreshCw className="w-6 h-6 animate-spin text-cyan-600" />
-            <span className="text-xs">Querying TinyFish web infrastructure & DGCA nodes...</span>
+            <span className="text-xs">Querying live web intelligence & DGCA nodes...</span>
           </div>
         ) : (
           <div className="min-h-[320px] max-h-[460px] overflow-y-auto pr-1">
@@ -413,7 +413,7 @@ export const TinyFishIntelligenceModal: React.FC<TinyFishIntelligenceModalProps>
                 </div>
 
                 <div className="p-3 bg-cyan-50 border border-cyan-200 rounded-xl text-xs text-cyan-900">
-                  <span className="font-bold">TinyFish Fleet Recommendation: </span>
+                  <span className="font-bold">Fleet Operations Recommendation: </span>
                   {traffic.recommendation}
                 </div>
 
@@ -503,7 +503,7 @@ export const TinyFishIntelligenceModal: React.FC<TinyFishIntelligenceModalProps>
                   {isAsking && (
                     <div className="flex gap-2.5 items-center text-slate-400 text-xs pl-2">
                       <RefreshCw className="w-3.5 h-3.5 animate-spin text-cyan-600" />
-                      <span>TinyFish agent querying live DGCA & weather registry...</span>
+                      <span>Airspace agent querying live DGCA & weather registry...</span>
                     </div>
                   )}
                 </div>
@@ -520,7 +520,7 @@ export const TinyFishIntelligenceModal: React.FC<TinyFishIntelligenceModalProps>
                   />
                   <label
                     className="flex items-center gap-1 text-[10px] text-slate-600 select-none cursor-pointer"
-                    title="Also read the top source page with TinyFish Fetch (slower)"
+                    title="Also read the top source page with deep web fetch (slower)"
                   >
                     <input type="checkbox" checked={deepRead} onChange={(e) => setDeepRead(e.target.checked)} />
                     Deep read

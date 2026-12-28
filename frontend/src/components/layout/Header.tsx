@@ -168,14 +168,14 @@ export const Header: React.FC = () => {
           </span>
         </div>
 
-        {/* TinyFish.ai Airspace Sentinel Button */}
+        {/* Airspace Web Intelligence Button */}
         <button
           onClick={() => setIsTinyFishOpen(true)}
           className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-cyan-600 to-sky-700 hover:from-cyan-700 hover:to-sky-800 text-white rounded-lg text-xs font-semibold shadow-xs hover:shadow-cyan-500/20 transition-all border border-cyan-400/30"
-          title="Open TinyFish.ai Regulatory & Airspace Intelligence"
+          title="Open Airspace & Regulatory Web Intelligence"
         >
           <Sparkles className="w-3.5 h-3.5 text-cyan-200 animate-pulse" />
-          <span className="hidden sm:inline">TinyFish AI</span>
+          <span className="hidden sm:inline">Airspace AI</span>
         </button>
 
         {/* Delhi Time Clock */}
